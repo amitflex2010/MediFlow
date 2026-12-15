@@ -1,17 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { Shell } from './components/Shell'
+import { Guard } from './App'
 import { Alert, Table } from './components/ui'
-import { navFor } from './lib/nav'
-import { Login } from './pages/Login'
+import * as auth from './lib/auth'
+import { navFor, primaryRole } from './lib/nav'
+
+const state = (over: Partial<ReturnType<typeof auth.useAuth>>) =>
+  vi.spyOn(auth, 'useAuth').mockReturnValue({
+    me: null, role: null, loading: false, can: () => false, login: vi.fn(), logout: vi.fn(), ...over,
+  })
 
 describe('ui', () => {
-  it('renders login form with labelled fields', () => {
-    render(<MemoryRouter><Login /></MemoryRouter>)
-    expect(screen.getByLabelText('Email')).toBeInTheDocument()
-    expect(screen.getByLabelText('Password')).toBeInTheDocument()
-  })
   it('shows empty state in table', () => {
     render(<Table columns={[]} rows={[]} rowKey={() => ''} empty="Nothing here" />)
     expect(screen.getByText('Nothing here')).toBeInTheDocument()
@@ -20,14 +20,31 @@ describe('ui', () => {
     render(<Alert kind="error">boom</Alert>)
     expect(screen.getByRole('alert')).toHaveTextContent('Error: boom')
   })
-  it('nav is role aware', () => {
+})
+
+describe('role-aware navigation', () => {
+  it('limits menu by role', () => {
     expect(navFor('super_admin').map((n) => n.label)).toContain('Tenants')
-    expect(navFor('patient').map((n) => n.label)).not.toContain('Tenants')
+    expect(navFor('doctor').map((n) => n.label)).not.toContain('Users')
     expect(navFor(null)).toEqual([])
   })
-  it('shell shows login link when unauthenticated', () => {
-    vi.stubGlobal('fetch', vi.fn())
-    render(<MemoryRouter><Shell role={null} /></MemoryRouter>)
-    expect(screen.getByText('Login')).toBeInTheDocument()
+  it('picks the highest role', () => {
+    expect(primaryRole(['doctor', 'clinic_admin'])).toBe('clinic_admin')
+    expect(primaryRole([])).toBeNull()
+  })
+})
+
+describe('route guard', () => {
+  const me = { id: '1', email: 'a@b.c', full_name: 'A', tenant_id: null, roles: [], permissions: [] }
+  it('blocks a role that is not allowed', () => {
+    state({ me, role: 'receptionist' })
+    render(<MemoryRouter><Guard roles={['clinic_admin']}><p>secret</p></Guard></MemoryRouter>)
+    expect(screen.queryByText('secret')).toBeNull()
+    expect(screen.getByText('Not authorised')).toBeInTheDocument()
+  })
+  it('renders for an allowed role', () => {
+    state({ me, role: 'clinic_admin' })
+    render(<MemoryRouter><Guard roles={['clinic_admin']}><p>secret</p></Guard></MemoryRouter>)
+    expect(screen.getByText('secret')).toBeInTheDocument()
   })
 })

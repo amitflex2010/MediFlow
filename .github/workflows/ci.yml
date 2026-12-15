@@ -19,7 +19,11 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: mypy app
       - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+psycopg://mediflow:mediflow@localhost:5432/mediflow
       - run: pytest
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://mediflow:mediflow@localhost:5432/mediflow_test
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

@@ -17,6 +17,7 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://mediflow:${POSTGRES_PASSWORD:-mediflow}@db:5432/mediflow
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me}
       CORS_ORIGINS: '["http://localhost:5173"]'
     ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
     volumes: ["./backend:/app"]

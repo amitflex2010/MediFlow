@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +11,22 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://mediflow:mediflow@localhost:5432/mediflow"
+    jwt_secret: str = "dev-only-change-me-dev-only-change-me"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 14
+    max_failed_logins: int = 5
+    lockout_minutes: int = 15
+    one_time_token_hours: int = 48
+    cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    @model_validator(mode="after")
+    def _require_real_secret_outside_dev(self) -> "Settings":
+        if self.environment != "development" and (
+            self.jwt_secret.startswith("dev-only") or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("JWT_SECRET must be set to a strong value outside development")
+        return self
 
 
 @lru_cache

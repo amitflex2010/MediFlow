@@ -1,20 +1,44 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
-import { EmptyState } from './components/ui'
+import { EmptyState, Loading } from './components/ui'
+import { AuthProvider, useAuth } from './lib/auth'
+import type { Role } from './lib/nav'
+import { Audit } from './pages/Audit'
+import { Clinics } from './pages/Clinics'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
+import { ForgotPassword, SetPassword } from './pages/SetPassword'
+import { Tenants } from './pages/Tenants'
+import { Users } from './pages/Users'
+
+export function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
+  const { me, role, loading } = useAuth()
+  if (loading) return <Loading />
+  if (!me) return <Navigate to="/login" replace />
+  if (roles && (!role || !roles.includes(role))) return <EmptyState title="Not authorised" hint="Your role cannot open this page." />
+  return <>{children}</>
+}
 
 export default function App() {
-  // role comes from auth in Sprint 2; unauthenticated for now
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<Shell role={null} />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="*" element={<EmptyState title="Page not found" />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/activate" element={<SetPassword mode="activate" />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<SetPassword mode="reset" />} />
+            <Route path="/" element={<Guard><Home /></Guard>} />
+            <Route path="/tenants" element={<Guard roles={['super_admin']}><Tenants /></Guard>} />
+            <Route path="/clinics" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Clinics /></Guard>} />
+            <Route path="/users" element={<Guard roles={['clinic_admin']}><Users /></Guard>} />
+            <Route path="/audit" element={<Guard roles={['clinic_admin', 'super_admin']}><Audit /></Guard>} />
+            <Route path="*" element={<EmptyState title="Page not found" />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }

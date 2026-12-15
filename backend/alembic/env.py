@@ -2,6 +2,7 @@ from sqlalchemy import create_engine
 
 from alembic import context
 from app.core.config import get_settings
+from app.db import models  # noqa: F401
 from app.db.session import Base
 
 target_metadata = Base.metadata
