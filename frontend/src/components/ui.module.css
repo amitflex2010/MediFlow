@@ -1,0 +1,19 @@
+.btn { padding: .55rem 1rem; border: 1px solid var(--c-primary); background: var(--c-primary); color: #fff; border-radius: 6px; font: inherit; cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--c-primary-dark); }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.secondary { background: var(--c-surface); color: var(--c-primary); }
+.field { display: flex; flex-direction: column; gap: .25rem; margin-bottom: 1rem; }
+.field label { font-weight: 600; }
+.field input, .field select { padding: .55rem; border: 1px solid var(--c-border); border-radius: 6px; font: inherit; }
+.error { color: var(--c-danger); font-size: .875rem; }
+.alert { padding: .75rem 1rem; border-radius: 6px; border: 1px solid; margin-bottom: 1rem; }
+.alert_error { color: var(--c-danger); border-color: var(--c-danger); background: #fef3f2; }
+.alert_success { color: var(--c-success); border-color: var(--c-success); background: #ecfdf3; }
+.alert_info { color: var(--c-primary-dark); border-color: var(--c-primary); background: #eff8ff; }
+.table { width: 100%; border-collapse: collapse; background: var(--c-surface); }
+.table th, .table td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid var(--c-border); }
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; }
+.modal { background: var(--c-surface); padding: 1.5rem; border-radius: 8px; min-width: min(90vw, 28rem); }
+.spinner { display: inline-block; width: 1.5rem; height: 1.5rem; border: 3px solid var(--c-border); border-top-color: var(--c-primary); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.empty { text-align: center; padding: 2rem; color: var(--c-muted); }

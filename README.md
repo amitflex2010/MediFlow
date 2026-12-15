@@ -1,0 +1,44 @@
+# MediFlow
+
+Multi-tenant clinic management SaaS (modular monolith). See `MediFlow_End_to_End_Sprint_Plan.md`.
+
+## Quick start (Docker)
+```
+docker compose up --build
+```
+- Frontend: http://localhost:5173
+- API docs (Swagger): http://localhost:8000/docs
+- Health: http://localhost:8000/api/v1/health, readiness: `/api/v1/ready`
+
+Migrations run automatically when the backend container starts.
+
+- Stop: `docker compose down`
+- Reset database (destroys data): `docker compose down -v`
+- Override DB password: set `POSTGRES_PASSWORD` in a root `.env` (never commit it).
+
+## Without Docker
+Backend (needs a local PostgreSQL; copy `backend/.env.example` to `backend/.env`):
+```
+cd backend
+python -m venv .venv && .venv/Scripts/activate   # Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+Frontend:
+```
+cd frontend && npm install && npm run dev
+```
+
+## Quality checks
+- Backend: `ruff check . && ruff format --check . && mypy app && pytest`
+- Frontend: `npm run lint && npm run build && npm test`
+- CI runs both on every push/PR (`.github/workflows/ci.yml`).
+
+## Conventions
+- Branches: `main` (releasable), `sprint-N/short-topic`; merge through pull requests with passing CI.
+- Commits: imperative, one logical change each.
+- API: all routes under `/api/v1`; errors use `{"error": {"code", "message", "details"}}`.
+- Data: UUID primary keys, timezone-aware UTC timestamps, snake_case status values.
+- Modules: `backend/app/modules/<capability>/` owns its models, schemas, services and routers.
+- Secrets: only `.env.example` templates are committed; real `.env` files are git-ignored.

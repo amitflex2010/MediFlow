@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mediflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediflow}
+      POSTGRES_DB: mediflow
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://mediflow:${POSTGRES_PASSWORD:-mediflow}@db:5432/mediflow
+      CORS_ORIGINS: '["http://localhost:5173"]'
+    ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
+    volumes: ["./backend:/app"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:5173"]
+    volumes: ["./frontend:/app", "/app/node_modules"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
