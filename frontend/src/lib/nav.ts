@@ -8,6 +8,7 @@ export const NAV: NavItem[] = [
   { label: 'Tenants', to: '/tenants', roles: ['super_admin'] },
   { label: 'Clinics', to: '/clinics', roles: ['clinic_admin', 'doctor', 'receptionist'] },
   { label: 'Doctors', to: '/doctors', roles: ['clinic_admin', 'doctor', 'receptionist'] },
+  { label: 'My day', to: '/workspace', roles: ['doctor'] },
   { label: 'My schedule', to: '/my/schedule', roles: ['doctor'] },
   { label: 'My doctor profile', to: '/my/doctor', roles: ['doctor'] },
   { label: 'Specializations', to: '/specializations', roles: ['clinic_admin', 'super_admin'] },
@@ -18,6 +19,7 @@ export const NAV: NavItem[] = [
   { label: 'Book appointment', to: '/book', roles: ['patient'] },
   { label: 'My appointments', to: '/my/appointments', roles: ['patient'] },
   { label: 'My profiles', to: '/my/profiles', roles: ['patient'] },
+  { label: 'Record sharing', to: '/my/sharing', roles: ['patient'] },
   { label: 'Users', to: '/users', roles: ['clinic_admin'] },
   { label: 'Audit log', to: '/audit', roles: ['clinic_admin', 'super_admin'] },
 ]

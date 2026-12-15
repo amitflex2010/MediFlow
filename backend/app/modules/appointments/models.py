@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +25,25 @@ class Appointment(IdMixin, TimestampMixin, Base):
     """One booked visit. Its time and double-booking guarantee come from the linked slot reservation."""
 
     __tablename__ = "appointments"
+    __table_args__ = (
+        # created in migration 0007; declared so autogenerate does not try to drop them
+        Index(
+            "uq_appointment_queue_number",
+            "clinic_id",
+            "doctor_id",
+            "queue_day",
+            "queue_number",
+            unique=True,
+            postgresql_where=text("queue_number IS NOT NULL"),
+        ),
+        Index(
+            "ix_appointments_queue",
+            "clinic_id",
+            "doctor_id",
+            "queue_day",
+            postgresql_where=text("queue_number IS NOT NULL"),
+        ),
+    )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id"), index=True)
     clinic_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("clinics.id"), index=True)

@@ -43,7 +43,7 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
     "cancelled": (),
     "no_show": (),
 }
-DOCTOR_TARGETS = ("in_consultation", "completed")
+DOCTOR_TARGETS = ("in_consultation", "completed", "no_show")
 QUEUE_STATUSES = ("checked_in", "waiting", "in_consultation")
 ARRIVAL_GRACE_MINUTES = 15
 REF_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
@@ -187,7 +187,7 @@ def _actions(db: Session, p: Principal, a: Appointment, clinic: Clinic) -> list[
         if a.status in ("requested", "confirmed"):
             out.append("reschedule")
     elif p.can(Perm.APPOINTMENT_CONSULT) and a.doctor_id == _own_doctor_id(db, p):
-        out += [s for s in nxt if s in DOCTOR_TARGETS]
+        out += [s for s in nxt if s in DOCTOR_TARGETS and not (s == "no_show" and a.start_at > _now())]
     if a.status in ("checked_in", "waiting"):
         mine = p.can(Perm.APPOINTMENT_MANAGE, a.clinic_id) or (
             p.can(Perm.APPOINTMENT_CONSULT) and a.doctor_id == _own_doctor_id(db, p)
@@ -573,6 +573,9 @@ def change_status(
         raise forbidden()
     now = _now()
     tz = ZoneInfo(clinic.timezone)
+    if target == "no_show" and not p.can(Perm.APPOINTMENT_MANAGE, a.clinic_id):
+        if not reason or len(reason.strip()) < 3:  # a doctor's no-show is a clinical-ish call: say why
+            raise AppError(422, "reason_required", "A reason is needed to record a no-show")
     reversing = target == "confirmed" and a.status in ("checked_in", "waiting")
     if reversing:
         if a.walk_in:
