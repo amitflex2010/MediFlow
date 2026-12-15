@@ -29,6 +29,10 @@ class Perm(StrEnum):
     SCHEDULE_MANAGE = "schedule:manage"  # manage any doctor's schedule in the tenant
     SCHEDULE_SELF = "schedule:self"  # a doctor manages their own schedule and leave
     BOOKING_RESERVE = "booking:reserve"  # hold/confirm/release slots for patients
+    APPOINTMENT_READ = "appointment:read"  # appointments at the user's clinics (doctors: their own)
+    APPOINTMENT_MANAGE = "appointment:manage"  # book, cancel, reschedule and run the front-desk lifecycle
+    APPOINTMENT_CONSULT = "appointment:consult"  # a doctor starts/completes their own consultations
+    APPOINTMENT_SELF = "appointment:self"  # a patient books and manages appointments for own profiles
     PATIENT_SELF = "patient:self"  # manage own and dependents' profiles
 
 
@@ -50,6 +54,10 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.SCHEDULE_MANAGE: "Create and change doctor schedules, leave and clinic closures",
     Perm.SCHEDULE_SELF: "Manage own schedule, leave and blocked time",
     Perm.BOOKING_RESERVE: "Hold, confirm and release appointment slots",
+    Perm.APPOINTMENT_READ: "View appointments at the user's clinics",
+    Perm.APPOINTMENT_MANAGE: "Book, cancel, reschedule and progress appointments at the user's clinics",
+    Perm.APPOINTMENT_CONSULT: "Start and complete own consultations",
+    Perm.APPOINTMENT_SELF: "Book and manage appointments for own and family profiles",
     Perm.PATIENT_SELF: "Manage own profile, family members and clinic registrations",
 }
 
@@ -69,6 +77,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.SCHEDULE_READ,
             Perm.SCHEDULE_MANAGE,
             Perm.BOOKING_RESERVE,
+            Perm.APPOINTMENT_READ,
+            Perm.APPOINTMENT_MANAGE,
         }
     ),
     Role.DOCTOR: frozenset(
@@ -80,6 +90,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.DOCTOR_SELF,
             Perm.SCHEDULE_READ,
             Perm.SCHEDULE_SELF,
+            Perm.APPOINTMENT_READ,
+            Perm.APPOINTMENT_CONSULT,
         }
     ),
     Role.RECEPTIONIST: frozenset(
@@ -90,9 +102,11 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.DOCTOR_READ,
             Perm.SCHEDULE_READ,
             Perm.BOOKING_RESERVE,
+            Perm.APPOINTMENT_READ,
+            Perm.APPOINTMENT_MANAGE,
         }
     ),
-    Role.PATIENT: frozenset({Perm.PATIENT_SELF}),
+    Role.PATIENT: frozenset({Perm.PATIENT_SELF, Perm.APPOINTMENT_SELF}),
 }
 
 # Roles that belong to a tenant (need tenant_id); super_admin and patient are tenant-less.

@@ -29,7 +29,9 @@ describe('role-aware navigation', () => {
     expect(navFor('doctor').map((n) => n.label)).toContain('Patients')
     expect(navFor('receptionist').map((n) => n.label)).not.toContain('Specializations')
     expect(navFor('clinic_admin').map((n) => n.label)).toContain('Doctors')
-    expect(navFor('patient').map((n) => n.label)).toEqual(['Home', 'My profiles'])
+    expect(navFor('receptionist').map((n) => n.label)).toContain('Appointments')
+    expect(navFor('patient').map((n) => n.label)).not.toContain('Appointments')
+    expect(navFor('patient').map((n) => n.label)).toEqual(['Home', 'Book appointment', 'My appointments', 'My profiles'])
     expect(navFor(null)).toEqual([])
   })
   it('picks the highest role', () => {
