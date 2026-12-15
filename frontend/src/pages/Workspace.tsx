@@ -47,6 +47,7 @@ export function Workspace() {
   const buttons = (a: DoctorAppt) => (
     <>
       {a.chart_available && <Link to={`/workspace/${a.id}`}>Open chart</Link>}{' '}
+      {a.status === 'in_consultation' && <Link to={`/workspace/${a.id}/consult`}>Open consultation</Link>}{' '}
       {a.actions.filter((s) => s in LABEL).map((s) => <Button key={s} variant="secondary" onClick={() => click(a, s)}>{LABEL[s]}</Button>)}
     </>
   )

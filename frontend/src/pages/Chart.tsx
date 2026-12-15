@@ -55,7 +55,7 @@ export function Chart() {
           {a.symptoms && <p>Symptoms: {a.symptoms}</p>}
           {a.queue_number && <p>Queue #{a.queue_number}{a.waiting_position ? ` · position ${a.waiting_position}` : ''}{a.arrival && a.arrival !== 'on_time' ? ` · arrived ${a.arrival}` : ''}</p>}
           {['checked_in', 'waiting'].includes(a.status) && <Button onClick={() => move('in_consultation')}>Start consultation</Button>}
-          {a.status === 'in_consultation' && <Button onClick={() => move('completed')}>Complete consultation</Button>}
+          {a.status === 'in_consultation' && <Link to={`/workspace/${a.id}/consult`}>Open consultation</Link>}
         </section>
       )}
       <section aria-label="Self-reported health"><h2>Reported by the patient</h2>

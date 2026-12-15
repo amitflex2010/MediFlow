@@ -50,7 +50,10 @@ def _clean():
     yield
     with engine.begin() as c:
         tables = c.scalars(
-            text("select tablename from pg_tables where schemaname='public' and tablename<>'alembic_version'")
+            text(
+                "select tablename from pg_tables where schemaname='public' "
+                "and tablename not in ('alembic_version', 'diagnoses')"  # diagnoses: reference data seeded by migration
+            )
         ).all()
         c.execute(text("truncate " + ",".join(tables) + " restart identity cascade"))
         # truncation also wipes the platform specialisation catalogue seeded by migration
