@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     one_time_token_hours: int = 48
     storage_dir: str = "./storage"
+    slot_hold_minutes: int = 5
     max_upload_bytes: int = 5 * 1024 * 1024
     cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]

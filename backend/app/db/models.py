@@ -21,4 +21,9 @@ from app.modules.patients.models import (  # noqa: F401,E402
     OtpChallenge,
     Patient,
 )
+from app.modules.scheduling.models import (  # noqa: F401,E402
+    DoctorSchedule,
+    ScheduleException,
+    SlotReservation,
+)
 from app.modules.tenants.models import Clinic, Tenant  # noqa: F401

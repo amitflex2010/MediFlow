@@ -14,6 +14,7 @@ import { MyProfiles } from './pages/MyProfiles'
 import { Patients } from './pages/Patients'
 import { Register } from './pages/Register'
 import { ForgotPassword, SetPassword } from './pages/SetPassword'
+import { Schedule } from './pages/Schedule'
 import { Specializations } from './pages/Specializations'
 import { Tenants } from './pages/Tenants'
 import { Users } from './pages/Users'
@@ -42,6 +43,8 @@ export default function App() {
             <Route path="/clinics" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Clinics /></Guard>} />
             <Route path="/doctors" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Doctors /></Guard>} />
             <Route path="/doctors/:id" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><DoctorDetail /></Guard>} />
+            <Route path="/doctors/:id/schedule" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Schedule /></Guard>} />
+            <Route path="/my/schedule" element={<Guard roles={['doctor']}><Schedule selfMode /></Guard>} />
             <Route path="/my/doctor" element={<Guard roles={['doctor']}><DoctorDetail selfMode /></Guard>} />
             <Route path="/specializations" element={<Guard roles={['clinic_admin', 'super_admin']}><Specializations /></Guard>} />
             <Route path="/patients" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Patients /></Guard>} />

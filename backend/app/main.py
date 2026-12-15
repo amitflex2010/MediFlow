@@ -10,6 +10,7 @@ from app.api import (
     patients_self,
     patients_staff,
     platform,
+    scheduling,
     users,
 )
 from app.core.config import get_settings
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
         patients_self.router,
         catalogue.router,
         doctors.router,
+        scheduling.router,
     ):
         app.include_router(r, prefix="/api/v1")
     return app

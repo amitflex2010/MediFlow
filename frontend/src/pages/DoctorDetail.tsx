@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Alert, Button, FormField, Loading, Table } from '../components/ui'
 import { del, downloadFile, fetchBlob, patch, post, put, upload } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -79,6 +79,8 @@ export function DoctorDetail({ selfMode = false }: { selfMode?: boolean }) {
           )}
         </section>
       )}
+
+      <p><Link to={selfMode ? '/my/schedule' : `/doctors/${d.id}/schedule`}>Schedule and availability</Link></p>
 
       <h2>Clinics</h2>
       <Table rows={d.clinics} rowKey={(c) => c.clinic_id} empty="Not associated with any clinic" columns={[
