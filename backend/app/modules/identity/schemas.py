@@ -63,7 +63,9 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    full_name: str = Field(min_length=2, max_length=200)
+    full_name: str | None = Field(default=None, min_length=2, max_length=200)
+    phone: str | None = Field(default=None, max_length=20)
+    designation: str | None = Field(default=None, max_length=100)
 
 
 class UserStatusIn(BaseModel):
@@ -77,6 +79,8 @@ class UserOut(BaseModel):
     full_name: str
     status: str
     tenant_id: uuid.UUID | None
+    phone: str | None = None
+    designation: str | None = None
     last_login_at: datetime | None
     memberships: list[MembershipOut] = []
 

@@ -4,7 +4,7 @@ import { patch, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/useLoad'
 
-interface User { id: string; email: string; full_name: string; status: string; memberships: { clinic_id: string | null; role: string }[] }
+interface User { id: string; email: string; full_name: string; status: string; phone?: string | null; designation?: string | null; memberships: { clinic_id: string | null; role: string }[] }
 interface Clinic { id: string; name: string }
 
 export function Users() {
@@ -42,6 +42,7 @@ export function Users() {
         <Table rows={users.data ?? []} rowKey={(u) => u.id} empty="No users" columns={[
           { header: 'Name', cell: (u) => u.full_name },
           { header: 'Email', cell: (u) => u.email },
+          { header: 'Phone / role title', cell: (u) => [u.phone, u.designation].filter(Boolean).join(' · ') || '—' },
           { header: 'Roles', cell: (u) => u.memberships.map((m) => `${m.role.replace('_', ' ')} – ${clinicName(m.clinic_id)}`).join('; ') },
           { header: 'Status', cell: (u) => u.status },
           { header: 'Actions', cell: (u) => u.id === me?.id || u.status === 'pending' ? '—' : (

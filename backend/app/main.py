@@ -1,7 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, clinics, health, patients_self, patients_staff, platform, users
+from app.api import (
+    auth,
+    catalogue,
+    clinics,
+    doctors,
+    health,
+    patients_self,
+    patients_staff,
+    platform,
+    users,
+)
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -26,6 +36,8 @@ def create_app() -> FastAPI:
         users.router,
         patients_staff.router,
         patients_self.router,
+        catalogue.router,
+        doctors.router,
     ):
         app.include_router(r, prefix="/api/v1")
     return app

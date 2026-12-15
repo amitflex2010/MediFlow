@@ -10,6 +10,7 @@ TEST_DB_URL = os.environ.get(
 # Must be set before the app (and its engine) is imported.
 os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ["ENVIRONMENT"] = "development"
+os.environ.setdefault("STORAGE_DIR", __import__("tempfile").mkdtemp(prefix="mediflow-test-"))
 
 import email_validator  # noqa: E402
 
@@ -52,6 +53,15 @@ def _clean():
             text("select tablename from pg_tables where schemaname='public' and tablename<>'alembic_version'")
         ).all()
         c.execute(text("truncate " + ",".join(tables) + " restart identity cascade"))
+        # truncation also wipes the platform specialisation catalogue seeded by migration
+        for name in ("General Medicine", "Cardiology", "Paediatrics"):
+            c.execute(text("insert into specializations (name) values (:n)"), {"n": name})
+        c.execute(
+            text(
+                "insert into specializations (name, parent_id) select 'Interventional Cardiology', id "
+                "from specializations where name = 'Cardiology'"
+            )
+        )
 
 
 @pytest.fixture
@@ -173,3 +183,44 @@ def staffed(client, two_tenants):
     _, rec = make_user(client, a["admin"], "rec@alpha.test", "receptionist", [a["clinic"]["id"]])
     _, doc = make_user(client, a["admin"], "doc@alpha.test", "doctor", [a["clinic"]["id"]])
     return {"a": a, "b": b, "a2": a2, "rec": rec, "doc": doc}
+
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+
+
+def spec_id(client, headers, name="Cardiology"):
+    items = client.get("/api/v1/specializations", headers=headers).json()
+    return next(s["id"] for s in items if s["name"] == name)
+
+
+def doctor_payload(clinic_ids, specs=(), **over):
+    body = {
+        "email": "dr.rao@alpha.test",
+        "full_name": "Dr Anil Rao",
+        "phone": "9800000001",
+        "qualifications": [{"degree": "MBBS", "institution": "AIIMS", "year": 2005}],
+        "experience_years": 15,
+        "bio": "General physician",
+        "registration": {"council": "Maharashtra Medical Council", "number": "MMC-12345", "year": 2006},
+        "specializations": [{"specialization_id": s, "is_primary": i == 0} for i, s in enumerate(specs)],
+        "clinics": [
+            {
+                "clinic_id": c,
+                "consultation_fee": "500.00",
+                "follow_up_fee": "250",
+                "consultation_types": ["in_person"],
+            }
+            for c in clinic_ids
+        ],
+    }
+    body.update(over)
+    return body
+
+
+def make_doctor(client, admin, clinic_ids, specs=(), **over):
+    r = client.post("/api/v1/doctors", headers=admin, json=doctor_payload(clinic_ids, specs, **over))
+    assert r.status_code == 201, r.text
+    d = r.json()
+    activate(client, d["activation_token"])
+    return d, login(client, d["email"])
