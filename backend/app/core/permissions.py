@@ -25,6 +25,10 @@ class Perm(StrEnum):
     DOCTOR_READ = "doctor:read"  # public profile of doctors at the user's clinics
     DOCTOR_MANAGE = "doctor:manage"  # create/update doctors, associations, verification
     DOCTOR_SELF = "doctor:self"  # a doctor maintains their own profile
+    SCHEDULE_READ = "schedule:read"  # schedules and availability at the user's clinics
+    SCHEDULE_MANAGE = "schedule:manage"  # manage any doctor's schedule in the tenant
+    SCHEDULE_SELF = "schedule:self"  # a doctor manages their own schedule and leave
+    BOOKING_RESERVE = "booking:reserve"  # hold/confirm/release slots for patients
     PATIENT_SELF = "patient:self"  # manage own and dependents' profiles
 
 
@@ -42,6 +46,10 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.DOCTOR_READ: "View doctor profiles, specialisations and fees at the user's clinics",
     Perm.DOCTOR_MANAGE: "Create doctors, manage clinic associations, fees and verification",
     Perm.DOCTOR_SELF: "Maintain own professional profile and documents",
+    Perm.SCHEDULE_READ: "View doctor schedules and availability at the user's clinics",
+    Perm.SCHEDULE_MANAGE: "Create and change doctor schedules, leave and clinic closures",
+    Perm.SCHEDULE_SELF: "Manage own schedule, leave and blocked time",
+    Perm.BOOKING_RESERVE: "Hold, confirm and release appointment slots",
     Perm.PATIENT_SELF: "Manage own profile, family members and clinic registrations",
 }
 
@@ -58,6 +66,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.PATIENT_REGISTER,
             Perm.DOCTOR_READ,
             Perm.DOCTOR_MANAGE,
+            Perm.SCHEDULE_READ,
+            Perm.SCHEDULE_MANAGE,
+            Perm.BOOKING_RESERVE,
         }
     ),
     Role.DOCTOR: frozenset(
@@ -67,10 +78,19 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.CLINICAL_READ,
             Perm.DOCTOR_READ,
             Perm.DOCTOR_SELF,
+            Perm.SCHEDULE_READ,
+            Perm.SCHEDULE_SELF,
         }
     ),
     Role.RECEPTIONIST: frozenset(
-        {Perm.CLINIC_READ, Perm.PATIENT_READ, Perm.PATIENT_REGISTER, Perm.DOCTOR_READ}
+        {
+            Perm.CLINIC_READ,
+            Perm.PATIENT_READ,
+            Perm.PATIENT_REGISTER,
+            Perm.DOCTOR_READ,
+            Perm.SCHEDULE_READ,
+            Perm.BOOKING_RESERVE,
+        }
     ),
     Role.PATIENT: frozenset({Perm.PATIENT_SELF}),
 }
