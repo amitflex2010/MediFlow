@@ -35,7 +35,7 @@ cd frontend && npm install && npm run dev
 docker compose exec -e SUPER_ADMIN_PASSWORD='<choose one>' backend python -m app.cli create-super-admin --email you@example.com
 docker compose exec backend python -m app.cli seed-demo      # optional demo tenants
 ```
-See `docs/sprint-2-access-model.md` for roles, tokens and tenant isolation.
+See `docs/sprint-2-access-model.md` for roles, tokens and tenant isolation, and `docs/sprint-4-doctors-staff.md` for doctors, specialisations and uploads.
 
 ## Quality checks
 - Backend: `ruff check . && ruff format --check . && mypy app && pytest` (needs `TEST_DATABASE_URL`, e.g. `postgresql+psycopg://mediflow:mediflow@localhost:5439/mediflow_test`)

@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.errors import forbidden
 from app.core.permissions import PERMISSION_CATALOGUE, ROLE_PERMISSIONS, Perm
 from app.db.session import get_db
+from app.modules.audit import service as audit
 from app.modules.audit.models import AuditEvent
 from app.modules.identity import service
 from app.modules.identity.models import User
@@ -80,9 +81,51 @@ def update_user(
     db: Session = Depends(get_db),
 ):
     user = service.get_user(db, p.tenant_id, user_id)  # type: ignore[arg-type]
-    user.full_name = data.full_name
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    for k, v in changes.items():
+        setattr(user, k, v)
+    audit.record(
+        db,
+        action="user.update",
+        resource_type="user",
+        resource_id=user.id,
+        actor_user_id=p.user.id,
+        tenant_id=p.tenant_id,
+        details={"fields": sorted(changes)},
+    )
     db.commit()
     return _out(db, [user])[0]
+
+
+@router.get("/staff", response_model=list[UserOut])
+def list_staff(
+    role: str | None = None,
+    clinic_id: uuid.UUID | None = None,
+    status: str | None = None,
+    p: Principal = Depends(_admin(Perm.USER_READ)),
+    db: Session = Depends(get_db),
+):
+    """Clinic admins and receptionists, filterable by role, clinic and status."""
+    return _out(db, service.list_staff(db, p.tenant_id, role, clinic_id, status))  # type: ignore[arg-type]
+
+
+@router.get("/users/{user_id}/history", response_model=list[AuditOut])
+def user_history(
+    user_id: uuid.UUID, p: Principal = Depends(_admin(Perm.AUDIT_READ)), db: Session = Depends(get_db)
+):
+    """Administrative changes recorded for one user."""
+    service.get_user(db, p.tenant_id, user_id)  # type: ignore[arg-type]
+    q = (
+        select(AuditEvent)
+        .where(
+            AuditEvent.tenant_id == p.tenant_id,
+            AuditEvent.resource_type.in_(["user", "doctor"]),
+            AuditEvent.resource_id == str(user_id),
+        )
+        .order_by(AuditEvent.created_at.desc())
+        .limit(200)
+    )
+    return list(db.scalars(q))
 
 
 @router.put("/users/{user_id}/roles", response_model=UserOut)

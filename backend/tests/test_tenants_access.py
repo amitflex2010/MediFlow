@@ -164,15 +164,15 @@ def test_admin_cannot_change_own_status_or_roles(client, two_tenants):
 def test_role_change_forces_reauth(client, two_tenants):
     a = two_tenants["a"]
     c2 = make_clinic(client, a["admin"], "A2")
-    u, uh = make_user(client, a["admin"], "doc@alpha.test", "doctor", [a["clinic"]["id"]])
+    u, uh = make_user(client, a["admin"], "rec2@alpha.test", "receptionist", [a["clinic"]["id"]])
     r = client.put(
         f"{API}/users/{u['id']}/roles",
         headers=a["admin"],
-        json=[{"role": "doctor", "clinic_ids": [c2["id"]]}],
+        json=[{"role": "receptionist", "clinic_ids": [c2["id"]]}],
     )
     assert r.status_code == 200
     assert client.get(f"{API}/clinics", headers=uh).status_code == 401
-    uh = login(client, "doc@alpha.test")
+    uh = login(client, "rec2@alpha.test")
     ids = [c["id"] for c in client.get(f"{API}/clinics", headers=uh).json()]
     assert ids == [c2["id"]]
 

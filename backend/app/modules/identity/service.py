@@ -246,7 +246,13 @@ def create_user(db: Session, tenant_id: uuid.UUID, data: UserCreate, actor: User
     user = User(tenant_id=tenant_id, email=email, full_name=data.full_name, status="pending")
     db.add(user)
     db.flush()
-    _add_memberships(db, user, data.role, ids)
+    if data.role == Role.DOCTOR:
+        # Doctors get a profile; their clinic access is derived from doctor-clinic associations.
+        from app.modules.doctors.service import attach_default_profile
+
+        attach_default_profile(db, tenant_id, user, ids, actor)
+    else:
+        _add_memberships(db, user, data.role, ids)
     raw = create_one_time_token(db, user, "activation")
     audit.record(
         db,
@@ -266,6 +272,25 @@ def get_user(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID) -> User:
     if user is None:
         raise not_found("User")
     return user
+
+
+def list_staff(
+    db: Session,
+    tenant_id: uuid.UUID,
+    role: str | None,
+    clinic_id: uuid.UUID | None,
+    status: str | None,
+) -> list[User]:
+    """Non-doctor staff (clinic admins and receptionists), optionally filtered."""
+    q = select(User).where(User.tenant_id == tenant_id)
+    roles = [role] if role else [Role.CLINIC_ADMIN, Role.RECEPTIONIST]
+    sub = select(Membership.user_id).where(Membership.role.in_(roles))
+    if clinic_id:
+        sub = sub.where((Membership.clinic_id == clinic_id) | Membership.clinic_id.is_(None))
+    q = q.where(User.id.in_(sub))
+    if status:
+        q = q.where(User.status == status)
+    return list(db.scalars(q.order_by(User.full_name)))
 
 
 def list_users(db: Session, tenant_id: uuid.UUID) -> list[User]:
@@ -288,6 +313,15 @@ def replace_memberships(
         raise AppError(409, "self_change", "You cannot change your own roles")
     if not items:
         raise AppError(422, "role_required", "At least one role is required")
+    from app.modules.doctors.models import DoctorProfile
+
+    has_profile = db.scalar(select(DoctorProfile.id).where(DoctorProfile.user_id == user.id))
+    if has_profile or any(i.role == Role.DOCTOR for i in items):
+        raise AppError(
+            409,
+            "doctor_managed_elsewhere",
+            "Doctor access is managed through the doctor's clinic associations",
+        )
     resolved = [(i.role, _validate_memberships(db, tenant_id, i.role, i.clinic_ids)) for i in items]
     db.query(Membership).filter(Membership.user_id == user.id).delete()
     for role, ids in resolved:

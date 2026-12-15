@@ -17,7 +17,7 @@ export const setAccessToken = (t: string | null) => { accessToken = t }
 export const setSessionExpiredHandler = (fn: () => void) => { onSessionExpired = fn }
 
 async function raw(path: string, init: RequestInit = {}): Promise<Response> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   return fetch(`/api/v1${path}`, { credentials: 'same-origin', ...init, headers: { ...headers, ...(init.headers as object) } })
 }
@@ -53,3 +53,28 @@ export const post = <T = unknown>(path: string, body?: unknown) =>
   api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 export const patch = <T = unknown>(path: string, body: unknown) =>
   api<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const put = <T = unknown>(path: string, body: unknown) =>
+  api<T>(path, { method: 'PUT', body: JSON.stringify(body) })
+export const del = (path: string) => api(path, { method: 'DELETE' })
+
+/** Multipart upload (the browser sets the boundary header). */
+export const upload = <T = unknown>(path: string, form: FormData, method: 'POST' | 'PUT' = 'POST') =>
+  api<T>(path, { method, body: form })
+
+/** Authenticated file fetch (images and downloads cannot use plain links: they need the bearer token). */
+export async function fetchBlob(path: string): Promise<Blob> {
+  let res = await raw(path)
+  if (res.status === 401 && (await refreshAccessToken())) res = await raw(path)
+  if (!res.ok) throw new ApiError(res.status, 'download_failed', 'Could not load the file')
+  return res.blob()
+}
+
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const url = URL.createObjectURL(await fetchBlob(path))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
