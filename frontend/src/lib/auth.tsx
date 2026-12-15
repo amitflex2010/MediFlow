@@ -14,6 +14,7 @@ interface AuthState {
   can: (perm: string) => boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  adoptToken: (token: string) => Promise<void>
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -40,6 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (email, password) => {
       const t = await post<{ access_token: string }>('/auth/login', { email, password })
       setAccessToken(t.access_token)
+      await loadMe()
+    },
+    adoptToken: async (token) => {
+      setAccessToken(token)
       await loadMe()
     },
     logout: async () => {

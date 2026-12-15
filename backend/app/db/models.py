@@ -7,4 +7,10 @@ from app.modules.identity.models import (  # noqa: F401
     RefreshToken,
     User,
 )
+from app.modules.patients.models import (  # noqa: F401,E402
+    ClinicPatientCounter,
+    ClinicRegistration,
+    OtpChallenge,
+    Patient,
+)
 from app.modules.tenants.models import Clinic, Tenant  # noqa: F401

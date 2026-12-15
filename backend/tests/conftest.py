@@ -140,3 +140,36 @@ def two_tenants(client, platform):
 
 
 __all__ = ["uuid"]
+
+
+def patient_payload(**over):
+    base = {
+        "first_name": "Asha",
+        "last_name": "Verma",
+        "date_of_birth": "1990-05-14",
+        "gender": "female",
+        "mobile": "9876543210",
+        "email": "asha@pat.test",
+        "password": PASSWORD,
+    }
+    base.update(over)
+    return base
+
+
+def register_patient(client, **over):
+    """Returns (auth headers, own profile)."""
+    r = client.post("/api/v1/auth/register-patient", json=patient_payload(**over))
+    assert r.status_code == 201, r.text
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    profiles = client.get("/api/v1/me/patients", headers=headers).json()
+    return headers, profiles[0]
+
+
+@pytest.fixture
+def staffed(client, two_tenants):
+    """Tenant A: clinics A1 and A2, receptionist+doctor on A1. Tenant B: clinic B1."""
+    a, b = two_tenants["a"], two_tenants["b"]
+    a2 = make_clinic(client, a["admin"], "A2", "Second Clinic")
+    _, rec = make_user(client, a["admin"], "rec@alpha.test", "receptionist", [a["clinic"]["id"]])
+    _, doc = make_user(client, a["admin"], "doc@alpha.test", "doctor", [a["clinic"]["id"]])
+    return {"a": a, "b": b, "a2": a2, "rec": rec, "doc": doc}

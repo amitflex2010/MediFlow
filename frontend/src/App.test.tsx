@@ -8,7 +8,7 @@ import { navFor, primaryRole } from './lib/nav'
 
 const state = (over: Partial<ReturnType<typeof auth.useAuth>>) =>
   vi.spyOn(auth, 'useAuth').mockReturnValue({
-    me: null, role: null, loading: false, can: () => false, login: vi.fn(), logout: vi.fn(), ...over,
+    me: null, role: null, loading: false, can: () => false, login: vi.fn(), logout: vi.fn(), adoptToken: vi.fn(), ...over,
   })
 
 describe('ui', () => {
@@ -26,6 +26,8 @@ describe('role-aware navigation', () => {
   it('limits menu by role', () => {
     expect(navFor('super_admin').map((n) => n.label)).toContain('Tenants')
     expect(navFor('doctor').map((n) => n.label)).not.toContain('Users')
+    expect(navFor('doctor').map((n) => n.label)).toContain('Patients')
+    expect(navFor('patient').map((n) => n.label)).toEqual(['Home', 'My profiles'])
     expect(navFor(null)).toEqual([])
   })
   it('picks the highest role', () => {

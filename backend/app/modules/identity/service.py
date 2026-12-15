@@ -47,6 +47,12 @@ def _issue_session(db: Session, user: User, family_id: uuid.UUID | None = None) 
     return create_access_token(user.id, user.token_version), raw
 
 
+def start_session(db: Session, user: User) -> tuple[str, str]:
+    tokens = _issue_session(db, user)
+    db.commit()
+    return tokens
+
+
 def _tenant_active(db: Session, user: User) -> bool:
     if user.tenant_id is None:
         return True
