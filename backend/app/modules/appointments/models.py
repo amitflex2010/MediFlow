@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,6 +52,15 @@ class Appointment(IdMixin, TimestampMixin, Base):
     consultation_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     walk_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Front-desk queue. queue_number restarts each clinic-local day per doctor and clinic; it is
+    # cleared if the check-in is reversed. A patient is "called" once called_at is set.
+    queue_number: Mapped[int | None] = mapped_column(Integer)
+    queue_day: Mapped[date | None] = mapped_column(Date)
+    called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    arrival_offset_minutes: Mapped[int | None] = mapped_column(Integer)  # arrival minus slot start
+    priority: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    priority_reason: Mapped[str | None] = mapped_column(Text)
+    priority_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
 
 
 class AppointmentStatusHistory(IdMixin, Base):
@@ -69,4 +78,18 @@ class AppointmentStatusHistory(IdMixin, Base):
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     reason: Mapped[str | None] = mapped_column(Text)
     detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AppointmentNote(IdMixin, Base):
+    """Operational front-desk note (not clinical): e.g. 'patient running late, caller on 98...'."""
+
+    __tablename__ = "appointment_notes"
+
+    appointment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("appointments.id"), index=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id"), index=True)
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    note: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

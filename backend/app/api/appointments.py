@@ -7,15 +7,21 @@ from sqlalchemy.orm import Session
 from app.api.deps import Principal, get_principal, require_perm
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.modules.appointments import service
+from app.modules.appointments import queue, service
 from app.modules.appointments.schemas import (
     AppointmentDetail,
     AppointmentOut,
     BookIn,
+    CallNextIn,
     CancelIn,
     ConsultationType,
     DiscoverDoctor,
+    FrontDeskOut,
+    NoteIn,
+    NoteOut,
     Policy,
+    QueueActionIn,
+    QueueOut,
     RescheduleIn,
     Status,
     StatusIn,
@@ -149,3 +155,59 @@ def change_status(
     db: Session = Depends(get_db),
 ):
     return service.change_status(db, p, appointment_id, data.status, data.reason)
+
+
+@router.get("/queue", response_model=QueueOut)
+def get_queue(
+    clinic_id: uuid.UUID | None = None,
+    doctor_id: uuid.UUID | None = None,
+    p: Principal = Depends(require_perm(Perm.APPOINTMENT_READ)),
+    db: Session = Depends(get_db),
+):
+    """Today's waiting queue per doctor. Receptionists see their clinics, doctors only their own."""
+    return queue.queue_view(db, p, clinic_id, doctor_id)
+
+
+@router.post("/queue/call-next", response_model=AppointmentDetail)
+def call_next(
+    data: CallNextIn,
+    p: Principal = Depends(require_perm(Perm.APPOINTMENT_READ)),
+    db: Session = Depends(get_db),
+):
+    return queue.call_next(db, p, data.clinic_id, data.doctor_id)
+
+
+@router.post("/appointments/{appointment_id}/queue", response_model=AppointmentDetail)
+def queue_action(
+    appointment_id: uuid.UUID,
+    data: QueueActionIn,
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    return queue.queue_action(db, p, appointment_id, data.action, data.reason)
+
+
+@router.get("/front-desk/dashboard", response_model=FrontDeskOut)
+def front_desk_dashboard(
+    clinic_id: uuid.UUID | None = None,
+    p: Principal = Depends(require_perm(Perm.APPOINTMENT_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    return queue.dashboard(db, p, clinic_id)
+
+
+@router.get("/appointments/{appointment_id}/notes", response_model=list[NoteOut])
+def list_notes(
+    appointment_id: uuid.UUID, p: Principal = Depends(get_principal), db: Session = Depends(get_db)
+):
+    return queue.list_notes(db, p, appointment_id)
+
+
+@router.post("/appointments/{appointment_id}/notes", response_model=NoteOut, status_code=201)
+def add_note(
+    appointment_id: uuid.UUID,
+    data: NoteIn,
+    p: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    return queue.add_note(db, p, appointment_id, data.note)

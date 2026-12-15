@@ -54,10 +54,18 @@ def age_on(dob: date, today: date | None = None) -> int:
 # ---------------- presentation ----------------
 
 
+def missing_fields(p: Patient) -> list[str]:
+    """What the front desk should still collect (drives the 'complete registration' prompt)."""
+    checks = {
+        "mobile": bool(p.mobile),
+        "address": bool(p.address.get("line1") and p.address.get("city")),
+        "emergency_contact": bool(p.emergency_contact.get("name")),
+    }
+    return [k for k, ok in checks.items() if not ok]
+
+
 def _complete(p: Patient) -> bool:
-    return bool(
-        p.mobile and p.address.get("line1") and p.address.get("city") and p.emergency_contact.get("name")
-    )
+    return not missing_fields(p)
 
 
 def owner_out(p: Patient) -> PatientOut:
@@ -98,6 +106,7 @@ def staff_out(p: Patient, reg: ClinicRegistration, include_health: bool) -> Staf
         mobile_verified=p.mobile_verified_at is not None,
         email_verified=p.email_verified_at is not None,
         is_minor=age_on(p.date_of_birth) < 18,
+        missing_fields=missing_fields(p),
         blood_group=p.blood_group if include_health else None,
         health_profile=p.health_profile if include_health else None,
     )
@@ -523,7 +532,10 @@ def _destination(p: Patient, channel: str) -> str:
 
 
 def request_otp(db: Session, user: User, patient_id: uuid.UUID, channel: str) -> str:
-    p = get_own(db, user, patient_id)
+    return _request_otp(db, get_own(db, user, patient_id), channel)
+
+
+def _request_otp(db: Session, p: Patient, channel: str) -> str:
     dest = _destination(p, channel)
     recent = db.scalar(
         select(OtpChallenge.id).where(
@@ -559,7 +571,23 @@ def request_otp(db: Session, user: User, patient_id: uuid.UUID, channel: str) ->
 
 
 def confirm_otp(db: Session, user: User, patient_id: uuid.UUID, channel: str, code: str) -> Patient:
-    p = get_own(db, user, patient_id)
+    return _confirm_otp(db, get_own(db, user, patient_id), user, channel, code)
+
+
+def staff_request_otp(db: Session, clinic: Clinic, patient_id: uuid.UUID, channel: str) -> str:
+    """Front desk starts verification; the code goes to the patient's own phone/email."""
+    patient, _ = get_registered(db, clinic, patient_id)
+    return _request_otp(db, patient, channel)
+
+
+def staff_confirm_otp(
+    db: Session, clinic: Clinic, actor: User, patient_id: uuid.UUID, channel: str, code: str
+) -> tuple[Patient, ClinicRegistration]:
+    patient, reg = get_registered(db, clinic, patient_id)
+    return _confirm_otp(db, patient, actor, channel, code), reg
+
+
+def _confirm_otp(db: Session, p: Patient, user: User, channel: str, code: str) -> Patient:
     ch = db.scalar(
         select(OtpChallenge)
         .where(
