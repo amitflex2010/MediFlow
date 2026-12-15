@@ -31,6 +31,12 @@ from app.modules.patients.models import (  # noqa: F401,E402
     OtpChallenge,
     Patient,
 )
+from app.modules.prescriptions.models import (  # noqa: F401,E402
+    Medicine,
+    Prescription,
+    PrescriptionEvent,
+    PrescriptionItem,
+)
 from app.modules.records.models import RecordConsent  # noqa: F401,E402
 from app.modules.scheduling.models import (  # noqa: F401,E402
     DoctorSchedule,

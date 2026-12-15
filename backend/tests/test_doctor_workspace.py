@@ -115,7 +115,7 @@ def test_chart_opens_from_the_appointment_with_context_and_is_audited(client, tw
     assert c["appointment"]["waiting_position"] == 1 and c["appointment"]["clinic_name"]
     keys = {s["key"]: s for s in c["sections"]}
     assert keys["visits"]["available"] and keys["visits"]["entries"] == []
-    assert not keys["prescriptions"]["available"] and keys["prescriptions"]["note"]
+    assert keys["prescriptions"]["available"] and not keys["reports"]["available"] and keys["reports"]["note"]
     assert c["cross_clinic"]["consent_active"] is False
     n = db.execute(
         text("select count(*) from audit_events where action = 'chart.view' and resource_id = :p"),

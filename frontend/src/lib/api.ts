@@ -78,3 +78,20 @@ export async function downloadFile(path: string, filename: string): Promise<void
   a.click()
   URL.revokeObjectURL(url)
 }
+
+/** Downloads a file the API protects (needs the bearer token, so a plain link will not do). */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  let res = await raw(path)
+  if (res.status === 401 && (await refreshAccessToken())) res = await raw(path)
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new ApiError(res.status, body?.error?.code ?? 'unknown', body?.error?.message ?? res.statusText)
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
