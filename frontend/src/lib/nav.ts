@@ -7,6 +7,8 @@ export const NAV: NavItem[] = [
   { label: 'Home', to: '/', roles: ['super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient'] },
   { label: 'Tenants', to: '/tenants', roles: ['super_admin'] },
   { label: 'Clinics', to: '/clinics', roles: ['clinic_admin', 'doctor', 'receptionist'] },
+  { label: 'Patients', to: '/patients', roles: ['clinic_admin', 'doctor', 'receptionist'] },
+  { label: 'My profiles', to: '/my/profiles', roles: ['patient'] },
   { label: 'Users', to: '/users', roles: ['clinic_admin'] },
   { label: 'Audit log', to: '/audit', roles: ['clinic_admin', 'super_admin'] },
 ]

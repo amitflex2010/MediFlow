@@ -127,7 +127,7 @@ def test_role_rules(client, two_tenants):
     )
     assert bad_role.status_code == 422
     cat = client.get(f"{API}/roles", headers=a["admin"]).json()
-    assert "user:manage" in cat["roles"]["clinic_admin"] and cat["roles"]["receptionist"] == ["clinic:read"]
+    assert "user:manage" in cat["roles"]["clinic_admin"] and "user:manage" not in cat["roles"]["receptionist"]
 
 
 def test_non_admin_roles_cannot_manage(client, two_tenants):

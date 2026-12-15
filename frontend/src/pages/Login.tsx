@@ -29,6 +29,7 @@ export function Login() {
       <FormField id="password" label="Password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
       <p><Link to="/forgot-password">Forgot password?</Link></p>
+      <p>New patient? <Link to="/register">Create an account</Link></p>
     </form>
   )
 }

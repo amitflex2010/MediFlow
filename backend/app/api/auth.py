@@ -16,6 +16,8 @@ from app.modules.identity.schemas import (
     SetPasswordIn,
     TokenOut,
 )
+from app.modules.patients import service as patient_service
+from app.modules.patients.schemas import PatientRegister
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 COOKIE = "refresh_token"
@@ -96,3 +98,11 @@ def me(p: Principal = Depends(get_principal)) -> MeOut:
         roles=[MembershipOut.model_validate(m) for m in p.memberships],
         permissions=perms,
     )
+
+
+@router.post("/register-patient", response_model=TokenOut, status_code=201)
+def register_patient(data: PatientRegister, response: Response, db: Session = Depends(get_db)) -> TokenOut:
+    """Patient self-registration: creates the account and own profile, and signs the patient in."""
+    user, _ = patient_service.register_patient_account(db, data)
+    access, refresh = service.start_session(db, user)
+    return _respond(response, access, refresh)

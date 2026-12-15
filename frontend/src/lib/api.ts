@@ -1,10 +1,12 @@
 export class ApiError extends Error {
   status: number
   code: string
-  constructor(status: number, code: string, message: string) {
+  details: unknown
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message)
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -42,7 +44,7 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
   if (res.status === 401 && !path.startsWith('/auth/')) onSessionExpired()
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new ApiError(res.status, body?.error?.code ?? 'unknown', body?.error?.message ?? res.statusText)
+    throw new ApiError(res.status, body?.error?.code ?? 'unknown', body?.error?.message ?? res.statusText, body?.error?.details)
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
