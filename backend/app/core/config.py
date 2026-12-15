@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     one_time_token_hours: int = 48
     storage_dir: str = "./storage"
     slot_hold_minutes: int = 5
+    booking_window_days: int = 60  # how far ahead a slot may be booked (clinic setting overrides)
+    min_notice_minutes: int = 120  # latest a patient may book before the slot starts
+    cancel_cutoff_minutes: int = 240  # latest a patient may cancel or reschedule before the slot
     max_upload_bytes: int = 5 * 1024 * 1024
     cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]

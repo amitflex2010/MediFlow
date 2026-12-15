@@ -568,8 +568,15 @@ def create_closure(db: Session, p: Principal, clinic: Clinic, data: ClosureCreat
 
 
 def availability(
-    db: Session, doctor: DoctorProfile, clinic_id: uuid.UUID, lo: date, hi: date, ctype: str
+    db: Session,
+    doctor: DoctorProfile,
+    clinic_id: uuid.UUID,
+    lo: date,
+    hi: date,
+    ctype: str,
+    earliest: datetime | None = None,
 ) -> tuple[str, list[SlotOut]]:
+    """Open slots. `earliest` is the earliest slot *start* allowed (default: now)."""
     if hi < lo or (hi - lo).days >= MAX_RANGE_DAYS:
         raise AppError(422, "invalid_range", f"Choose a range of at most {MAX_RANGE_DAYS} days")
     clinic = get_clinic(db, doctor.tenant_id, clinic_id)
@@ -591,13 +598,17 @@ def availability(
             )
         )
     )
-    now = _now()
+    now = earliest or _now()
     out: list[SlotOut] = []
     for d in engine.daterange(lo, hi):
         plan = engine.plan_for_day(d, rules, excs, hours, assoc.slot_duration_minutes, types)
         for s, e in engine.slots_for_day(plan, ctype):
             a, b = _to_utc(tz, d, s), _to_utc(tz, d, e)
-            if a <= now or any(r.start_at < b and a < r.end_at for r in busy):
+            if (
+                a < now
+                or (earliest is None and a == now)
+                or any(r.start_at < b and a < r.end_at for r in busy)
+            ):
                 continue
             out.append(
                 SlotOut(
@@ -640,34 +651,41 @@ def _patient_at_clinic(db: Session, clinic_id: uuid.UUID, patient_id: uuid.UUID)
         raise AppError(422, "patient_not_registered", "The patient is not registered at this clinic")
 
 
-def hold(db: Session, p: Principal, data: ReserveIn) -> dict[str, Any]:
-    tenant_id = _need_tenant(p)
-    if not p.can(Perm.BOOKING_RESERVE, data.clinic_id):
-        raise not_found("Clinic")
-    doctor = get_doctor(db, tenant_id, data.doctor_id)
-    clinic = get_clinic(db, tenant_id, data.clinic_id)
-    if data.start_at.tzinfo is None:
+def reserve_slot(
+    db: Session,
+    doctor: DoctorProfile,
+    clinic: Clinic,
+    start_at: datetime,
+    ctype: str,
+    *,
+    status: str,
+    patient_id: uuid.UUID | None,
+    created_by: uuid.UUID | None,
+    earliest: datetime | None = None,
+) -> SlotReservation:
+    """Reserves one generated slot. Raises 409 if it is not offered or was just taken.
+
+    The caller commits. On a lost race the session is rolled back.
+    """
+    if start_at.tzinfo is None:
         raise AppError(422, "validation_error", "start_at must include a time zone offset")
-    start = data.start_at.astimezone(UTC)
+    start = start_at.astimezone(UTC)
     day = _local(_tz(clinic), start)[0]
-    _, slots = availability(db, doctor, clinic.id, day, day, data.consultation_type)
+    _, slots = availability(db, doctor, clinic.id, day, day, ctype, earliest)
     match = next((s for s in slots if s.start_at == start), None)
     if match is None:
-        db.commit()
         raise AppError(409, "slot_unavailable", "That slot is not available")
-    if data.patient_id:
-        _patient_at_clinic(db, clinic.id, data.patient_id)
     row = SlotReservation(
-        tenant_id=tenant_id,
+        tenant_id=doctor.tenant_id,
         clinic_id=clinic.id,
         doctor_id=doctor.id,
         start_at=match.start_at,
         end_at=match.end_at,
-        consultation_type=data.consultation_type,
-        status="held",
-        held_until=_now() + timedelta(minutes=get_settings().slot_hold_minutes),
-        patient_id=data.patient_id,
-        created_by=p.user.id,
+        consultation_type=ctype,
+        status=status,
+        held_until=_now() + timedelta(minutes=get_settings().slot_hold_minutes) if status == "held" else None,
+        patient_id=patient_id,
+        created_by=created_by,
     )
     db.add(row)
     try:
@@ -676,6 +694,31 @@ def hold(db: Session, p: Principal, data: ReserveIn) -> dict[str, Any]:
         db.rollback()
         if "ex_reservation_overlap" in str(e.orig):
             raise AppError(409, "slot_taken", "That slot was just taken") from e
+        raise
+    return row
+
+
+def hold(db: Session, p: Principal, data: ReserveIn) -> dict[str, Any]:
+    tenant_id = _need_tenant(p)
+    if not p.can(Perm.BOOKING_RESERVE, data.clinic_id):
+        raise not_found("Clinic")
+    doctor = get_doctor(db, tenant_id, data.doctor_id)
+    clinic = get_clinic(db, tenant_id, data.clinic_id)
+    if data.patient_id:
+        _patient_at_clinic(db, clinic.id, data.patient_id)
+    try:
+        row = reserve_slot(
+            db,
+            doctor,
+            clinic,
+            data.start_at,
+            data.consultation_type,
+            status="held",
+            patient_id=data.patient_id,
+            created_by=p.user.id,
+        )
+    except AppError:
+        db.commit()  # keep lazily expired holds
         raise
     db.commit()
     return render_reservation(row)
