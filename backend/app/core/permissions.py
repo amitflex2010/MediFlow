@@ -21,6 +21,7 @@ class Perm(StrEnum):
     PATIENT_READ = "patient:read"  # demographics of patients registered at the clinic
     PATIENT_REGISTER = "patient:register"  # register/update patients at the clinic
     CLINICAL_READ = "clinical:read"  # health profile and, later, clinical records
+    CLINICAL_WRITE = "clinical:write"  # document consultations, vitals and clinical items
     SPECIALIZATION_GLOBAL = "specialization:global"  # platform-wide specialisation catalogue
     DOCTOR_READ = "doctor:read"  # public profile of doctors at the user's clinics
     DOCTOR_MANAGE = "doctor:manage"  # create/update doctors, associations, verification
@@ -47,6 +48,7 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.PATIENT_READ: "Search and view patients registered at the user's clinics",
     Perm.PATIENT_REGISTER: "Register patients at a clinic and update their contact details",
     Perm.CLINICAL_READ: "View patient health profile and clinical records",
+    Perm.CLINICAL_WRITE: "Document consultations, vitals, allergies, conditions and medications",
     Perm.SPECIALIZATION_GLOBAL: "Manage the platform-wide specialisation catalogue",
     Perm.DOCTOR_READ: "View doctor profiles, specialisations and fees at the user's clinics",
     Perm.DOCTOR_MANAGE: "Create doctors, manage clinic associations, fees and verification",
@@ -89,6 +91,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.CLINIC_READ,
             Perm.PATIENT_READ,
             Perm.CLINICAL_READ,
+            Perm.CLINICAL_WRITE,
             Perm.DOCTOR_READ,
             Perm.DOCTOR_SELF,
             Perm.SCHEDULE_READ,

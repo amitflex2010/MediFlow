@@ -25,6 +25,7 @@ from app.core.permissions import Perm
 from app.modules.appointments import service as appts
 from app.modules.appointments.models import Appointment
 from app.modules.audit import service as audit
+from app.modules.consultations import providers as clinical_providers
 from app.modules.doctors.models import DoctorClinic, DoctorProfile
 from app.modules.identity.models import User
 from app.modules.patients import service as patients
@@ -199,15 +200,22 @@ def _visits(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, ChartEn
     return out
 
 
-PROVIDERS: list[Provider] = [_visits]
+PROVIDERS: list[Provider] = [_visits, *clinical_providers.PROVIDERS]
 
 # Sections the chart will fill as the clinical modules arrive. Until then they say so plainly.
 PENDING_SECTIONS = (
-    ("consultations", "Previous consultations"),
     ("prescriptions", "Previous prescriptions"),
-    ("medications", "Current medications"),
     ("reports", "Lab and diagnostic reports"),
-    ("vitals", "Vitals and measurements"),
+)
+
+# (key, title, entry kind)
+SECTIONS = (
+    ("visits", "Previous visits", "visit"),
+    ("consultations", "Previous consultations", "consultation"),
+    ("allergies", "Allergies and adverse reactions", "allergy"),
+    ("conditions", "Existing conditions", "condition"),
+    ("medications", "Current medications", "medication"),
+    ("vitals", "Vitals and measurements", "vitals"),
 )
 
 
@@ -309,12 +317,10 @@ def _build(
     entries.sort(key=lambda e: e.occurred_at, reverse=True)
 
     sections = [
-        Section(
-            key="visits",
-            title="Previous visits",
-            available=True,
-            entries=[e for e in entries if e.kind == "visit"],
-        ),
+        *[
+            Section(key=k, title=t, available=True, entries=[e for e in entries if e.kind == kind])
+            for k, t, kind in SECTIONS
+        ],
         *[Section(key=k, title=t, available=False, note="Not recorded yet") for k, t in PENDING_SECTIONS],
     ]
     hp: dict[str, Any] = patient.health_profile or {}
@@ -338,6 +344,16 @@ def _build(
                 recorded_at=patient.updated_at,
             )
         )
+    for e in entries:  # clinician-recorded allergies and conditions are alerts too, with their source
+        if e.kind in ("allergy", "condition"):
+            alerts.append(
+                Alert(
+                    kind=e.kind,
+                    text=e.title + (f": {e.summary}" if e.summary else ""),
+                    source=e.source,
+                    recorded_at=e.occurred_at,
+                )
+            )
     is_minor = patients.age_on(patient.date_of_birth) < 18
     if is_minor:
         alerts.append(Alert(kind="minor", text="Patient is a minor", source=patient_source, recorded_at=None))

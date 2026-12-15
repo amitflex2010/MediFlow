@@ -24,6 +24,7 @@ from app.modules.appointments.schemas import (
     RescheduleIn,
 )
 from app.modules.audit import service as audit
+from app.modules.consultations.models import Consultation
 from app.modules.doctors.models import DoctorClinic, DoctorProfile, DoctorSpecialization, Specialization
 from app.modules.identity.models import User
 from app.modules.patients import service as patients
@@ -596,6 +597,18 @@ def change_status(
         raise AppError(409, "wrong_day", "Check-in is only possible on the day of the appointment")
     if target == "no_show" and now < a.start_at:
         raise AppError(409, "too_early", "An appointment cannot be a no-show before its start time")
+    if target == "completed":
+        unfinished = db.scalar(
+            select(Consultation.id).where(
+                Consultation.appointment_id == a.id, Consultation.status != "finalized"
+            )
+        )
+        if unfinished is not None:
+            raise AppError(
+                409,
+                "consultation_not_finalized",
+                "Finalize the consultation before completing the appointment",
+            )
     old = a.status
     a.status = target
     if reversing:
