@@ -1,17 +1,25 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { navFor, type Role } from '../lib/nav'
+import { useAuth } from '../lib/auth'
+import { navFor } from '../lib/nav'
+import { Button } from './ui'
 
-export function Shell({ role }: { role: Role | null }) {
+export function Shell() {
+  const { me, role, logout } = useAuth()
+  const link = { color: '#fff' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <header style={{ background: 'var(--c-primary)', color: '#fff', padding: '.75rem 1rem', display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <strong>MediFlow</strong>
-        <nav aria-label="Main" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          {navFor(role).map((n) => <NavLink key={n.to} to={n.to} style={{ color: '#fff' }}>{n.label}</NavLink>)}
-          {!role && <NavLink to="/login" style={{ color: '#fff' }}>Login</NavLink>}
+        <nav aria-label="Main" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', flex: 1 }}>
+          {navFor(role).map((n) => <NavLink key={n.to} to={n.to} style={link}>{n.label}</NavLink>)}
         </nav>
+        {me ? (
+          <span>{me.full_name} ({role?.replace('_', ' ')}) <Button variant="secondary" onClick={logout}>Sign out</Button></span>
+        ) : (
+          <NavLink to="/login" style={link}>Sign in</NavLink>
+        )}
       </header>
-      <main style={{ padding: '1.5rem', maxWidth: 960, width: '100%', margin: '0 auto' }}><Outlet /></main>
+      <main style={{ padding: '1.5rem', maxWidth: 1000, width: '100%', margin: '0 auto' }}><Outlet /></main>
     </div>
   )
 }

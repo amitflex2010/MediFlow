@@ -2,12 +2,15 @@ export type Role = 'super_admin' | 'clinic_admin' | 'doctor' | 'receptionist' | 
 
 export interface NavItem { label: string; to: string; roles: Role[] }
 
-// Placeholder navigation; real items are added per sprint. Backend still enforces access.
+// Navigation is a convenience only; the backend enforces all access.
 export const NAV: NavItem[] = [
   { label: 'Home', to: '/', roles: ['super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient'] },
   { label: 'Tenants', to: '/tenants', roles: ['super_admin'] },
-  { label: 'Clinic', to: '/clinic', roles: ['clinic_admin'] },
-  { label: 'Appointments', to: '/appointments', roles: ['doctor', 'receptionist', 'patient'] },
+  { label: 'Clinics', to: '/clinics', roles: ['clinic_admin', 'doctor', 'receptionist'] },
+  { label: 'Users', to: '/users', roles: ['clinic_admin'] },
+  { label: 'Audit log', to: '/audit', roles: ['clinic_admin', 'super_admin'] },
 ]
 
+const PRIORITY: Role[] = ['super_admin', 'clinic_admin', 'doctor', 'receptionist', 'patient']
+export const primaryRole = (roles: string[]): Role | null => PRIORITY.find((r) => roles.includes(r)) ?? null
 export const navFor = (role: Role | null) => NAV.filter((n) => role && n.roles.includes(role))

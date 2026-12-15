@@ -1,20 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Alert, Loading } from '../components/ui'
-import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 
 export function Home() {
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
-  useEffect(() => {
-    api<{ status: string; database: string }>('/ready')
-      .then(() => setState('ok'))
-      .catch(() => setState('error'))
-  }, [])
+  const { me, role } = useAuth()
   return (
     <>
-      <h1>Welcome to MediFlow</h1>
-      {state === 'loading' && <Loading label="Checking backend" />}
-      {state === 'ok' && <Alert kind="success">Backend and database are reachable.</Alert>}
-      {state === 'error' && <Alert kind="error">Backend is not reachable.</Alert>}
+      <h1>Welcome{me ? `, ${me.full_name}` : ' to MediFlow'}</h1>
+      <p>{me ? `You are signed in as ${role?.replace('_', ' ')}. Use the menu to continue.` : 'Please sign in to continue.'}</p>
     </>
   )
 }

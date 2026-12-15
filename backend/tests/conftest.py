@@ -1,0 +1,142 @@
+import os
+import uuid
+
+import pytest
+
+TEST_DB_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://mediflow:mediflow@localhost:5432/mediflow_test",
+)
+# Must be set before the app (and its engine) is imported.
+os.environ["DATABASE_URL"] = TEST_DB_URL
+os.environ["ENVIRONMENT"] = "development"
+
+import email_validator  # noqa: E402
+
+email_validator.TEST_ENVIRONMENT = True  # allow .test domains in fixtures
+
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy.engine import make_url  # noqa: E402
+
+from alembic import command  # noqa: E402
+from app.core.permissions import Role  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.modules.identity.models import Membership, User  # noqa: E402
+
+PASSWORD = "Str0ng-passw0rd"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _database():
+    url = make_url(TEST_DB_URL)
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        if not c.scalar(text("select 1 from pg_database where datname=:n"), {"n": url.database}):
+            c.execute(text(f'create database "{url.database}"'))
+    admin.dispose()
+    cfg = Config("alembic.ini")
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")  # tests run on the migrated schema
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    yield
+    with engine.begin() as c:
+        tables = c.scalars(
+            text("select tablename from pg_tables where schemaname='public' and tablename<>'alembic_version'")
+        ).all()
+        c.execute(text("truncate " + ",".join(tables) + " restart identity cascade"))
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+@pytest.fixture
+def db():
+    with SessionLocal() as s:
+        yield s
+
+
+@pytest.fixture
+def super_admin(db):
+    u = User(
+        email="root@platform.test", full_name="Root", status="active", password_hash=hash_password(PASSWORD)
+    )
+    db.add(u)
+    db.flush()
+    db.add(Membership(user_id=u.id, clinic_id=None, role=Role.SUPER_ADMIN))
+    db.commit()
+    return u
+
+
+def login(client, email, password=PASSWORD):
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def platform(client, super_admin):
+    return login(client, super_admin.email)
+
+
+def activate(client, token, password=PASSWORD):
+    r = client.post("/api/v1/auth/activate", json={"token": token, "password": password})
+    assert r.status_code == 204, r.text
+
+
+def make_tenant(client, platform, slug, owner_email=None):
+    owner_email = owner_email or f"owner@{slug}.test"
+    r = client.post(
+        "/api/v1/platform/tenants",
+        headers=platform,
+        json={
+            "name": slug.title() + " Health",
+            "slug": slug,
+            "owner_email": owner_email,
+            "owner_name": "Owner",
+        },
+    )
+    assert r.status_code == 201, r.text
+    t = r.json()
+    activate(client, t["activation_token"])
+    return t, login(client, owner_email)
+
+
+def make_clinic(client, headers, code="MAIN", name="Main Clinic"):
+    r = client.post("/api/v1/clinics", headers=headers, json={"name": name, "code": code})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def make_user(client, headers, email, role, clinic_ids=()):
+    r = client.post(
+        "/api/v1/users",
+        headers=headers,
+        json={"email": email, "full_name": "Some Person", "role": role, "clinic_ids": list(clinic_ids)},
+    )
+    assert r.status_code == 201, r.text
+    u = r.json()
+    activate(client, u["activation_token"])
+    return u, login(client, email)
+
+
+@pytest.fixture
+def two_tenants(client, platform):
+    ta, admin_a = make_tenant(client, platform, "alpha")
+    tb, admin_b = make_tenant(client, platform, "bravo")
+    return {
+        "a": {"tenant": ta, "admin": admin_a, "clinic": make_clinic(client, admin_a, "A1")},
+        "b": {"tenant": tb, "admin": admin_b, "clinic": make_clinic(client, admin_b, "B1")},
+    }
+
+
+__all__ = ["uuid"]
