@@ -1,6 +1,6 @@
 """Import every model so Alembic sees the full metadata."""
 
-from app.modules.appointments.models import Appointment, AppointmentStatusHistory  # noqa: F401,E402
+from app.modules.appointments.models import Appointment, AppointmentNote, AppointmentStatusHistory  # noqa: F401,E402
 from app.modules.audit.models import AuditEvent  # noqa: F401
 from app.modules.doctors.models import (  # noqa: F401,E402
     Department,

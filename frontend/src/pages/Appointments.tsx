@@ -11,11 +11,13 @@ export interface Appt {
   doctor_id: string; doctor_name: string; patient_name: string; start_at: string; end_at: string
   consultation_type: string; reason: string | null; symptoms: string | null; needs_attention: boolean
   reschedule_count: number; cancelled_reason: string | null; actions: string[]
+  queue_number: number | null; queue_state: string | null; arrival: string | null; priority: boolean; checked_in_at: string | null
 }
 interface Detail extends Appt { history: { to_status: string; from_status: string | null; event: string; reason: string | null; detail: string | null; created_at: string }[] }
 interface Clinic { id: string; name: string }
 
 const STATUSES = ['requested', 'confirmed', 'checked_in', 'waiting', 'in_consultation', 'completed', 'cancelled', 'no_show']
+const QUEUE_ACTIONS = ['call', 'uncall', 'prioritize', 'deprioritize'] // handled on the Queue page
 const LABEL: Record<string, string> = { confirmed: 'Confirm', cancelled: 'Cancel', checked_in: 'Check in', waiting: 'Waiting', in_consultation: 'Start', completed: 'Complete', no_show: 'No show', reschedule: 'Reschedule' }
 const human = (s: string) => s.replaceAll('_', ' ')
 const when = (a: Appt) => new Date(a.start_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: a.timezone })
@@ -33,7 +35,7 @@ export function Appointments() {
   if (f.when) qs.set('when', f.when)
   const list = useLoad<Appt[]>(`/appointments?${qs}`)
   const [open, setOpen] = useState<Detail | null>(null)
-  const [ask, setAsk] = useState<{ appt: Appt; kind: 'cancelled' | 'reschedule' } | null>(null)
+  const [ask, setAsk] = useState<{ appt: Appt; kind: 'cancelled' | 'reschedule'; reverse?: boolean } | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
@@ -43,6 +45,7 @@ export function Appointments() {
   }
   const run = (a: Appt, action: string) => {
     if (action === 'cancelled' || action === 'reschedule') setAsk({ appt: a, kind: action })
+    else if (action === 'confirmed' && ['checked_in', 'waiting'].includes(a.status)) setAsk({ appt: a, kind: 'cancelled', reverse: true })
     else act(() => post(`/appointments/${a.id}/status`, { status: action }), `Marked ${human(action)}.`)
   }
   const show = async (a: Appt) => {
@@ -83,7 +86,7 @@ export function Appointments() {
           { header: 'Clinic', cell: (a) => a.clinic_name },
           { header: 'Status', cell: (a) => <>{human(a.status)}{a.needs_attention && <strong title="Doctor's hours changed"> ⚠ needs attention</strong>}</> },
           { header: 'Ref', cell: (a) => a.reference },
-          { header: 'Actions', cell: (a) => a.actions.map((x) => <Button key={x} variant="secondary" onClick={() => run(a, x)}>{LABEL[x] ?? x}</Button>) },
+          { header: 'Actions', cell: (a) => a.actions.filter((x) => !QUEUE_ACTIONS.includes(x)).map((x) => <Button key={x} variant="secondary" onClick={() => run(a, x)}>{x === 'confirmed' && ['checked_in', 'waiting'].includes(a.status) ? 'Undo check-in' : LABEL[x] ?? x}</Button>) },
         ]} />
       )}
       <Modal title={open ? `Appointment ${open.reference}` : ''} open={!!open} onClose={() => setOpen(null)}>
@@ -93,12 +96,13 @@ export function Appointments() {
             {open.reason && <p>Reason: {open.reason}</p>}
             {open.symptoms && <p>Symptoms: {open.symptoms}</p>}
             {open.cancelled_reason && <p>Cancelled: {open.cancelled_reason}</p>}
+            {can('appointment:manage') && <Notes id={open.id} />}
             <h3>History</h3>
             <ol>{open.history.map((h, i) => <li key={i}>{new Date(h.created_at).toLocaleString()}: {h.event === 'rescheduled' ? 'rescheduled' : human(h.to_status)}{h.reason ? ` (${h.reason})` : ''}</li>)}</ol>
           </>
         )}
       </Modal>
-      {ask?.kind === 'cancelled' && <CancelDialog appt={ask.appt} onClose={() => setAsk(null)} onSubmit={(reason) => act(() => post(`/appointments/${ask.appt.id}/cancel`, { reason }), 'Appointment cancelled.')} />}
+      {ask?.kind === 'cancelled' && <CancelDialog appt={ask.appt} onClose={() => setAsk(null)} onSubmit={(reason) => ask.reverse ? act(() => post(`/appointments/${ask.appt.id}/status`, { status: 'confirmed', reason }), 'Check-in reversed.') : act(() => post(`/appointments/${ask.appt.id}/cancel`, { reason }), 'Appointment cancelled.')} />}
       {ask?.kind === 'reschedule' && <RescheduleDialog appt={ask.appt} discover={isPatient} onClose={() => setAsk(null)} onSubmit={(start_at) => act(() => post(`/appointments/${ask.appt.id}/reschedule`, { start_at }), 'Appointment rescheduled.')} />}
     </>
   )
@@ -121,5 +125,23 @@ function RescheduleDialog({ appt, discover, onClose, onSubmit }: { appt: Appt; d
       <SlotPicker doctorId={appt.doctor_id} clinicId={appt.clinic_id} ctype={appt.consultation_type} discover={discover} picked={slot?.start_at} onPick={setSlot} />
       <Button disabled={!slot} onClick={() => slot && onSubmit(slot.start_at)}>Move appointment</Button>
     </Modal>
+  )
+}
+
+interface Note { id: string; author_name: string | null; note: string; created_at: string }
+
+function Notes({ id }: { id: string }) {
+  const notes = useLoad<Note[]>(`/appointments/${id}/notes`)
+  const [text, setText] = useState('')
+  const [err, setErr] = useState('')
+  const add = async () => { setErr(''); try { await post(`/appointments/${id}/notes`, { note: text }); setText(''); notes.reload() } catch (x) { setErr((x as Error).message) } }
+  return (
+    <section aria-label="Front-desk notes">
+      <h3>Front-desk notes</h3>
+      {err && <Alert kind="error">{err}</Alert>}
+      <ul>{notes.data?.map((n) => <li key={n.id}>{new Date(n.created_at).toLocaleString()} {n.author_name}: {n.note}</li>)}</ul>
+      <FormField id="note" label="Add a note (not clinical)" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
+      <Button variant="secondary" disabled={!text.trim()} onClick={add}>Add note</Button>
+    </section>
   )
 }

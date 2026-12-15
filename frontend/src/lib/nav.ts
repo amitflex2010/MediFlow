@@ -11,6 +11,8 @@ export const NAV: NavItem[] = [
   { label: 'My schedule', to: '/my/schedule', roles: ['doctor'] },
   { label: 'My doctor profile', to: '/my/doctor', roles: ['doctor'] },
   { label: 'Specializations', to: '/specializations', roles: ['clinic_admin', 'super_admin'] },
+  { label: 'Front desk', to: '/front-desk', roles: ['clinic_admin', 'receptionist'] },
+  { label: 'Queue', to: '/queue', roles: ['clinic_admin', 'doctor', 'receptionist'] },
   { label: 'Appointments', to: '/appointments', roles: ['clinic_admin', 'doctor', 'receptionist'] },
   { label: 'Patients', to: '/patients', roles: ['clinic_admin', 'doctor', 'receptionist'] },
   { label: 'Book appointment', to: '/book', roles: ['patient'] },

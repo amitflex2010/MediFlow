@@ -198,6 +198,7 @@ class StaffPatientOut(BaseModel):
     mobile_verified: bool
     email_verified: bool
     is_minor: bool
+    missing_fields: list[str] = []
     blood_group: str | None = None
     health_profile: dict[str, Any] | None = None
 

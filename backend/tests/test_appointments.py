@@ -405,7 +405,7 @@ def test_full_lifecycle_with_validation_and_history(client, two_tenants, db):
     status(client, w["pat"], aid, "checked_in", 403)
     status(client, w["rec"], aid, "checked_in")
     status(client, w["rec"], aid, "waiting")
-    status(client, w["rec"], aid, "confirmed", 409)  # no going back
+    status(client, w["rec"], aid, "checked_in", 409)  # no repeating a step
     status(client, w["dhead"], aid, "cancelled", 403, reason="not mine to cancel")
     assert status(client, w["dhead"], aid, "in_consultation")["actions"] == ["completed"]
     done = status(client, w["dhead"], aid, "completed")
@@ -469,6 +469,7 @@ def test_walk_in_is_checked_in_on_the_current_slot(client, two_tenants):
     )
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "checked_in" and r.json()["walk_in"] is True
+    assert r.json()["queue_number"] == 1  # walk-ins join the queue straight away
     # a patient may never book a slot that already started
     r = client.post(
         f"{API}/appointments",

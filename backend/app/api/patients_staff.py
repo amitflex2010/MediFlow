@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal
+from app.core.config import get_settings
 from app.core.errors import forbidden, not_found
 from app.core.permissions import Perm
 from app.db.session import get_db
@@ -12,6 +13,9 @@ from app.modules.patients import service
 from app.modules.patients.schemas import (
     LookupIn,
     MaskedMatch,
+    OtpConfirmIn,
+    OtpOut,
+    OtpRequestIn,
     PatientSearchHit,
     RegisterExistingIn,
     StaffPatientCreate,
@@ -102,4 +106,30 @@ def get_patient(patient_id: uuid.UUID, ctx=read, db: Session = Depends(get_db)):
 def update_patient(patient_id: uuid.UUID, data: StaffUpdate, ctx=write, db: Session = Depends(get_db)):
     p, clinic = ctx
     patient, reg = service.staff_update(db, clinic, p.user, patient_id, data)
+    return service.staff_out(patient, reg, p.can(Perm.CLINICAL_READ, clinic.id))
+
+
+@router.post("/{patient_id}/verify/request", response_model=OtpOut)
+def request_verification(patient_id: uuid.UUID, data: OtpRequestIn, ctx=write, db: Session = Depends(get_db)):
+    """Sends a code to the patient's own phone or email; the patient reads it out at the desk."""
+    p, clinic = ctx
+    code = service.staff_request_otp(db, clinic, patient_id, data.channel)
+    audit.record(
+        db,
+        action="patient.verification_requested",
+        resource_type="patient",
+        resource_id=patient_id,
+        actor_user_id=p.user.id,
+        tenant_id=clinic.tenant_id,
+        details={"clinic_id": str(clinic.id), "channel": data.channel},
+    )
+    db.commit()
+    dev = get_settings().environment == "development"
+    return OtpOut(message="A verification code has been sent to the patient.", dev_code=code if dev else None)
+
+
+@router.post("/{patient_id}/verify/confirm", response_model=StaffPatientOut)
+def confirm_verification(patient_id: uuid.UUID, data: OtpConfirmIn, ctx=write, db: Session = Depends(get_db)):
+    p, clinic = ctx
+    patient, reg = service.staff_confirm_otp(db, clinic, p.user, patient_id, data.channel, data.code)
     return service.staff_out(patient, reg, p.can(Perm.CLINICAL_READ, clinic.id))

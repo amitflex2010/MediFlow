@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Date, and_, cast, func, or_, select
+from sqlalchemy import Date, and_, cast, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -36,19 +36,61 @@ LIVE = ("requested", "confirmed", "checked_in", "waiting", "in_consultation")
 TRANSITIONS: dict[str, tuple[str, ...]] = {
     "requested": ("confirmed", "cancelled"),
     "confirmed": ("checked_in", "cancelled", "no_show"),
-    "checked_in": ("waiting", "in_consultation", "cancelled"),
-    "waiting": ("in_consultation", "cancelled"),
+    "checked_in": ("waiting", "in_consultation", "cancelled", "confirmed"),  # confirmed = reverse check-in
+    "waiting": ("in_consultation", "cancelled", "confirmed"),
     "in_consultation": ("completed",),
     "completed": (),
     "cancelled": (),
     "no_show": (),
 }
 DOCTOR_TARGETS = ("in_consultation", "completed")
+QUEUE_STATUSES = ("checked_in", "waiting", "in_consultation")
+ARRIVAL_GRACE_MINUTES = 15
 REF_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def queue_state(a: Appointment) -> str | None:
+    if a.status == "in_consultation":
+        return "in_consultation"
+    if a.status in ("checked_in", "waiting"):
+        return "called" if a.called_at else "waiting"
+    return None
+
+
+def arrival_label(offset: int | None) -> str | None:
+    if offset is None:
+        return None
+    if offset <= -ARRIVAL_GRACE_MINUTES:
+        return "early"
+    return "late" if offset >= ARRIVAL_GRACE_MINUTES else "on_time"
+
+
+def enter_queue(db: Session, a: Appointment, clinic: Clinic, now: datetime) -> None:
+    """Gives the next queue number for this doctor, clinic and local day. Safe under concurrent check-ins."""
+    day = now.astimezone(ZoneInfo(clinic.timezone)).date()
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"queue:{clinic.id}:{a.doctor_id}:{day}"},
+    )
+    last = db.scalar(
+        select(func.coalesce(func.max(Appointment.queue_number), 0)).where(
+            Appointment.clinic_id == clinic.id,
+            Appointment.doctor_id == a.doctor_id,
+            Appointment.queue_day == day,
+        )
+    )
+    a.queue_number, a.queue_day, a.called_at = (last or 0) + 1, day, None
+    a.arrival_offset_minutes = round((now - a.start_at).total_seconds() / 60)
+    a.checked_in_at = now
+
+
+def leave_queue(a: Appointment) -> None:
+    a.queue_number = a.queue_day = a.called_at = a.arrival_offset_minutes = a.checked_in_at = None
+    a.priority, a.priority_reason, a.priority_by = False, None, None
 
 
 def _reference() -> str:
@@ -146,6 +188,14 @@ def _actions(db: Session, p: Principal, a: Appointment, clinic: Clinic) -> list[
             out.append("reschedule")
     elif p.can(Perm.APPOINTMENT_CONSULT) and a.doctor_id == _own_doctor_id(db, p):
         out += [s for s in nxt if s in DOCTOR_TARGETS]
+    if a.status in ("checked_in", "waiting"):
+        mine = p.can(Perm.APPOINTMENT_MANAGE, a.clinic_id) or (
+            p.can(Perm.APPOINTMENT_CONSULT) and a.doctor_id == _own_doctor_id(db, p)
+        )
+        if mine:
+            out.append("uncall" if a.called_at else "call")
+            if p.can(Perm.QUEUE_PRIORITY, a.clinic_id):
+                out.append("deprioritize" if a.priority else "prioritize")
     return out
 
 
@@ -174,6 +224,12 @@ def _render(db: Session, p: Principal, row: Any) -> AppointmentOut:
         needs_attention=bool(attention),
         reschedule_count=a.reschedule_count,
         cancelled_reason=a.cancelled_reason,
+        checked_in_at=a.checked_in_at,
+        queue_number=a.queue_number if a.status in QUEUE_STATUSES else None,
+        queue_state=queue_state(a),
+        priority=a.priority and a.status in QUEUE_STATUSES,
+        priority_reason=a.priority_reason if a.status in QUEUE_STATUSES else None,
+        arrival=arrival_label(a.arrival_offset_minutes),
         actions=_actions(db, p, a, clinic),
     )
 
@@ -202,8 +258,11 @@ def _detail(db: Session, p: Principal, row: Any) -> AppointmentDetail:
     )
 
 
-def _load(db: Session, p: Principal, appointment_id: uuid.UUID) -> Any:
-    row = db.execute(_select().where(Appointment.id == appointment_id, _visible(db, p))).first()
+def _load(db: Session, p: Principal, appointment_id: uuid.UUID, lock: bool = False) -> Any:
+    q = _select().where(Appointment.id == appointment_id, _visible(db, p))
+    if lock:  # serialises concurrent changes (e.g. a double-clicked check-in)
+        q = q.with_for_update(of=Appointment)
+    row = db.execute(q).first()
     if row is None:
         raise not_found("Appointment")
     return row
@@ -415,6 +474,8 @@ def book(db: Session, p: Principal, data: BookIn) -> AppointmentDetail:
         if "appointments_reference_key" in str(e.orig):
             return book(db, p, data)  # astronomically rare reference collision: draw another
         raise
+    if walk_in:
+        enter_queue(db, appt, clinic, now)
     row.appointment_id = appt.id
     _history(db, appt, p.user.id, status, None, event="created", detail=f"source={source}")
     audit.record(
@@ -434,7 +495,7 @@ def book(db: Session, p: Principal, data: BookIn) -> AppointmentDetail:
 
 
 def _own(db: Session, p: Principal, appointment_id: uuid.UUID) -> tuple[Appointment, Clinic]:
-    row = _load(db, p, appointment_id)
+    row = _load(db, p, appointment_id, lock=True)
     return row[0], db.get(Clinic, row[0].clinic_id)  # type: ignore[return-value]
 
 
@@ -512,16 +573,35 @@ def change_status(
         raise forbidden()
     now = _now()
     tz = ZoneInfo(clinic.timezone)
+    reversing = target == "confirmed" and a.status in ("checked_in", "waiting")
+    if reversing:
+        if a.walk_in:
+            raise AppError(409, "walk_in_cannot_reverse", "A walk-in has no earlier state; cancel it instead")
+        if not reason or len(reason.strip()) < 3:
+            raise AppError(422, "reason_required", "A reason is needed to reverse a check-in")
+    if target == "in_consultation":
+        busy = db.scalar(
+            select(Appointment.id).where(
+                Appointment.doctor_id == a.doctor_id,
+                Appointment.status == "in_consultation",
+                Appointment.id != a.id,
+            )
+        )
+        if busy:
+            raise AppError(409, "doctor_busy", "Finish the current consultation before starting another")
     if target == "checked_in" and now.astimezone(tz).date() != a.start_at.astimezone(tz).date():
         raise AppError(409, "wrong_day", "Check-in is only possible on the day of the appointment")
     if target == "no_show" and now < a.start_at:
         raise AppError(409, "too_early", "An appointment cannot be a no-show before its start time")
     old = a.status
     a.status = target
+    if reversing:
+        leave_queue(a)
     if target == "checked_in":
-        a.checked_in_at = now
+        enter_queue(db, a, clinic, now)
     elif target == "in_consultation":
         a.consultation_started_at = now
+        a.called_at = a.called_at or now
     elif target == "completed":
         a.completed_at = now
     if target == "no_show":

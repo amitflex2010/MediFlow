@@ -10,7 +10,7 @@ interface Detail {
   id: string; patient_number: string; clinic_patient_number: string; first_name: string; last_name: string | null
   date_of_birth: string; gender: string; mobile: string | null; email: string | null
   address: { line1?: string; city?: string }; mobile_verified: boolean; blood_group: string | null
-  health_profile: Record<string, unknown> | null
+  health_profile: Record<string, unknown> | null; missing_fields?: string[]; email_verified?: boolean
 }
 interface Match { patient_id: string; patient_number: string; name_masked: string; birth_year: number; mobile_masked: string | null }
 
@@ -94,6 +94,8 @@ function DetailModal({ base, detail, canEdit, onClose, onChange }: { base: strin
         <dt>Mobile</dt><dd>{detail.mobile ?? '—'} {detail.mobile ? (detail.mobile_verified ? '(verified)' : '(not verified)') : ''}</dd>
         {detail.health_profile && <><dt>Blood group</dt><dd>{detail.blood_group ?? '—'}</dd></>}
       </dl>
+      {detail.missing_fields && detail.missing_fields.length > 0 && <Alert kind="info">Still to collect: {detail.missing_fields.map((f) => f.replaceAll('_', ' ')).join(', ')}.</Alert>}
+      {canEdit && detail.mobile && !detail.mobile_verified && <Verify base={base} id={detail.id} onDone={onChange} />}
       {canEdit && (
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
           <FormField id="d-city" label="City" value={city} onChange={(e) => setCity(e.target.value)} />
@@ -175,5 +177,33 @@ function FindExisting({ base, open, onClose, onDone }: { base: string; open: boo
           <Button variant="secondary" onClick={() => register(m)}>Register at this clinic</Button></p>
       )))}
     </Modal>
+  )
+}
+
+function Verify({ base, id, onDone }: { base: string; id: string; onDone: (d: Detail) => void }) {
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState('')
+  const [hint, setHint] = useState('')
+  const send = async () => {
+    setErr('')
+    try { const r = await post<{ message: string; dev_code?: string }>(`${base}/${id}/verify/request`, { channel: 'mobile' }); setSent(true); setHint(r.dev_code ? `${r.message} (development code: ${r.dev_code})` : r.message) }
+    catch (x) { setErr((x as Error).message) }
+  }
+  const confirm = async () => {
+    setErr('')
+    try { onDone(await post<Detail>(`${base}/${id}/verify/confirm`, { channel: 'mobile', code })) } catch (x) { setErr((x as Error).message) }
+  }
+  return (
+    <section aria-label="Verify mobile" style={{ margin: '.75rem 0' }}>
+      {err && <Alert kind="error">{err}</Alert>}
+      {!sent ? <Button variant="secondary" onClick={send}>Send verification code to patient</Button> : (
+        <div style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
+          <FormField id="v-code" label="Code the patient received" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} />
+          <div style={{ marginBottom: '1rem' }}><Button onClick={confirm} disabled={code.length !== 6}>Verify</Button></div>
+          {hint && <small>{hint}</small>}
+        </div>
+      )}
+    </section>
   )
 }
