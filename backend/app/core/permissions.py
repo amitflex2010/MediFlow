@@ -21,6 +21,8 @@ class Perm(StrEnum):
     PATIENT_READ = "patient:read"  # demographics of patients registered at the clinic
     PATIENT_REGISTER = "patient:register"  # register/update patients at the clinic
     CLINICAL_READ = "clinical:read"  # health profile and, later, clinical records
+    PRESCRIBE = "prescription:write"  # draft, review, issue and amend prescriptions
+    MEDICINE_MANAGE = "medicine:manage"  # maintain the medicine catalogue
     CLINICAL_WRITE = "clinical:write"  # document consultations, vitals and clinical items
     SPECIALIZATION_GLOBAL = "specialization:global"  # platform-wide specialisation catalogue
     DOCTOR_READ = "doctor:read"  # public profile of doctors at the user's clinics
@@ -48,6 +50,8 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.PATIENT_READ: "Search and view patients registered at the user's clinics",
     Perm.PATIENT_REGISTER: "Register patients at a clinic and update their contact details",
     Perm.CLINICAL_READ: "View patient health profile and clinical records",
+    Perm.PRESCRIBE: "Draft, review, issue and amend prescriptions",
+    Perm.MEDICINE_MANAGE: "Maintain the medicine catalogue",
     Perm.CLINICAL_WRITE: "Document consultations, vitals, allergies, conditions and medications",
     Perm.SPECIALIZATION_GLOBAL: "Manage the platform-wide specialisation catalogue",
     Perm.DOCTOR_READ: "View doctor profiles, specialisations and fees at the user's clinics",
@@ -66,13 +70,16 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
 }
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
-    Role.SUPER_ADMIN: frozenset({Perm.TENANT_MANAGE, Perm.AUDIT_READ, Perm.SPECIALIZATION_GLOBAL}),
+    Role.SUPER_ADMIN: frozenset(
+        {Perm.TENANT_MANAGE, Perm.AUDIT_READ, Perm.SPECIALIZATION_GLOBAL, Perm.MEDICINE_MANAGE}
+    ),
     Role.CLINIC_ADMIN: frozenset(
         {
             Perm.CLINIC_READ,
             Perm.CLINIC_MANAGE,
             Perm.USER_READ,
             Perm.USER_MANAGE,
+            Perm.MEDICINE_MANAGE,
             Perm.AUDIT_READ,
             Perm.PATIENT_READ,
             Perm.PATIENT_REGISTER,
@@ -92,6 +99,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.PATIENT_READ,
             Perm.CLINICAL_READ,
             Perm.CLINICAL_WRITE,
+            Perm.PRESCRIBE,
             Perm.DOCTOR_READ,
             Perm.DOCTOR_SELF,
             Perm.SCHEDULE_READ,

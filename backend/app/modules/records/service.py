@@ -30,6 +30,7 @@ from app.modules.doctors.models import DoctorClinic, DoctorProfile
 from app.modules.identity.models import User
 from app.modules.patients import service as patients
 from app.modules.patients.models import ClinicRegistration, Patient
+from app.modules.prescriptions import providers as rx_providers
 from app.modules.records.models import RecordConsent
 from app.modules.records.schemas import (
     Alert,
@@ -200,13 +201,10 @@ def _visits(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, ChartEn
     return out
 
 
-PROVIDERS: list[Provider] = [_visits, *clinical_providers.PROVIDERS]
+PROVIDERS: list[Provider] = [_visits, *clinical_providers.PROVIDERS, rx_providers.prescriptions]
 
 # Sections the chart will fill as the clinical modules arrive. Until then they say so plainly.
-PENDING_SECTIONS = (
-    ("prescriptions", "Previous prescriptions"),
-    ("reports", "Lab and diagnostic reports"),
-)
+PENDING_SECTIONS = (("reports", "Lab and diagnostic reports"),)
 
 # (key, title, entry kind)
 SECTIONS = (
@@ -215,6 +213,7 @@ SECTIONS = (
     ("allergies", "Allergies and adverse reactions", "allergy"),
     ("conditions", "Existing conditions", "condition"),
     ("medications", "Current medications", "medication"),
+    ("prescriptions", "Previous prescriptions", "prescription"),
     ("vitals", "Vitals and measurements", "vitals"),
 )
 

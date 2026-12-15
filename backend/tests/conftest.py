@@ -59,6 +59,18 @@ def _clean():
         # truncation also wipes the platform specialisation catalogue seeded by migration
         for name in ("General Medicine", "Cardiology", "Paediatrics"):
             c.execute(text("insert into specializations (name) values (:n)"), {"n": name})
+        # ...and the platform medicine list (truncating tenants cascades to the medicines table)
+        for generic, strength, form in (
+            ("Paracetamol", "500 mg", "Tablet"),
+            ("Paracetamol", "650 mg", "Tablet"),
+            ("Amoxicillin", "500 mg", "Capsule"),
+        ):
+            c.execute(
+                text(
+                    "insert into medicines (generic_name, strength, dosage_form, route) values (:g, :s, :f, 'Oral')"
+                ),
+                {"g": generic, "s": strength, "f": form},
+            )
         c.execute(
             text(
                 "insert into specializations (name, parent_id) select 'Interventional Cardiology', id "

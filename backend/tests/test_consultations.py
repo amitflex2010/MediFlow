@@ -447,7 +447,7 @@ def test_finalized_work_appears_in_the_chart_with_source_and_author(client, two_
     assert all(
         sec[k]["available"] for k in ("consultations", "allergies", "conditions", "medications", "vitals")
     )
-    assert not sec["prescriptions"]["available"] and not sec["reports"]["available"]
+    assert sec["prescriptions"]["available"] and not sec["reports"]["available"]
     alert = next(x for x in c["alerts"] if x["kind"] == "allergy" and x["source"]["type"] == "clinic")
     assert "Penicillin" in alert["text"]
 

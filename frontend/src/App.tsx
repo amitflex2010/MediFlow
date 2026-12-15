@@ -5,6 +5,9 @@ import { EmptyState, Loading } from './components/ui'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Role } from './lib/nav'
 import { Audit } from './pages/Audit'
+import { Medicines } from './pages/Medicines'
+import { MyPrescriptions } from './pages/MyPrescriptions'
+import { Prescription } from './pages/Prescription'
 import { Consultation } from './pages/Consultation'
 import { Chart } from './pages/Chart'
 import { RecordSharing } from './pages/RecordSharing'
@@ -57,6 +60,9 @@ export default function App() {
             <Route path="/my/doctor" element={<Guard roles={['doctor']}><DoctorDetail selfMode /></Guard>} />
             <Route path="/specializations" element={<Guard roles={['clinic_admin', 'super_admin']}><Specializations /></Guard>} />
             <Route path="/workspace" element={<Guard roles={['doctor']}><Workspace /></Guard>} />
+            <Route path="/workspace/:id/prescription" element={<Guard roles={['doctor']}><Prescription /></Guard>} />
+            <Route path="/medicines" element={<Guard roles={['clinic_admin', 'super_admin']}><Medicines /></Guard>} />
+            <Route path="/my/prescriptions" element={<Guard roles={['patient']}><MyPrescriptions /></Guard>} />
             <Route path="/workspace/:id/consult" element={<Guard roles={['doctor']}><Consultation /></Guard>} />
             <Route path="/workspace/:id" element={<Guard roles={['doctor']}><Chart /></Guard>} />
             <Route path="/my/sharing" element={<Guard roles={['patient']}><RecordSharing /></Guard>} />

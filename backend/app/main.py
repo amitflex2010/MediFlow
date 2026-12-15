@@ -12,6 +12,7 @@ from app.api import (
     patients_self,
     patients_staff,
     platform,
+    prescriptions,
     records,
     scheduling,
     users,
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
         appointments.router,
         records.router,
         consultations.router,
+        prescriptions.router,
     ):
         app.include_router(r, prefix="/api/v1")
     return app
