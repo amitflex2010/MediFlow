@@ -381,6 +381,27 @@ def test_pdf_text_covers_the_prescription_and_marks_superseded(client, two_tenan
     )  # unsupported scripts and markup do not break it
 
 
+def test_pdf_fonts_cover_indian_scripts_and_mark_what_they_cannot():
+    from app.modules.prescriptions import fonts
+
+    fonts.register()
+    for script, family in (
+        ("नमस्ते", "NotoSansDevanagari"),
+        ("বাংলা", "NotoSansBengali"),
+        ("தமிழ்", "NotoSansTamil"),
+        ("తెలుగు", "NotoSansTelugu"),
+        ("ಕನ್ನಡ", "NotoSansKannada"),
+        ("മലയാളം", "NotoSansMalayalam"),
+        ("ગુજરાતી", "NotoSansGujarati"),
+        ("ਪੰਜਾਬੀ", "NotoSansGurmukhi"),
+        ("ଓଡ଼ିଆ", "NotoSansOriya"),
+    ):
+        assert fonts.runs(script) == [(family, script)]
+    assert [f for f, _ in fonts.runs("Dose: दो गोली daily")] == ["NotoSans", "NotoSansDevanagari", "NotoSans"]
+    assert "?" in "".join(part for _, part in fonts.runs("اردو 🙂"))  # not covered: shown, never dropped
+    assert fonts.markup("<b>&") == "&lt;b&gt;&amp;"
+
+
 def patient_rx(client, w, rx_id, tail="", expect=200):
     r = client.get(f"{API}/me/prescriptions/{rx_id}{tail}", headers=w["pat"])
     assert r.status_code == expect, r.text

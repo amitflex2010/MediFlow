@@ -1,14 +1,12 @@
 """Draws a prescription PDF from its issued snapshot, never from live data, so the document always matches
 what the doctor issued even if the clinic, doctor or catalogue records change later.
 
-Limitation: the built-in PDF fonts cover Latin text only. Other scripts (for example Devanagari) show as
-'?' until a Unicode font is bundled; the on-screen prescription is unaffected.
+Text in Latin and the major Indian scripts is supported (see fonts.py).
 """
 
 import io
 from datetime import datetime
 from typing import Any
-from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
 from reportlab.lib import colors
@@ -17,6 +15,9 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.modules.prescriptions import fonts
+from app.modules.prescriptions.fonts import markup as _t
+
 FOOD = {
     "before_food": "before food",
     "after_food": "after food",
@@ -24,12 +25,6 @@ FOOD = {
     "empty_stomach": "on an empty stomach",
     "any": "any time",
 }
-
-
-def _t(value: object) -> str:
-    """Escapes for the PDF paragraph markup and degrades unsupported characters instead of failing."""
-    text = "" if value is None else str(value)
-    return escape(text.encode("latin-1", "replace").decode("latin-1"))
 
 
 def _when(iso: str, tz: str, with_time: bool = True) -> str:
@@ -42,11 +37,18 @@ def render(
 ) -> bytes:
     s = snapshot
     tz = s["clinic"]["timezone"]
+    fonts.register()
     base = getSampleStyleSheet()
-    body = ParagraphStyle("body", parent=base["Normal"], fontSize=9.5, leading=13)
+    body = ParagraphStyle(
+        "body", parent=base["Normal"], fontName=fonts.BASE, fontSize=9.5, leading=14, shaping=1
+    )
     small = ParagraphStyle("small", parent=body, fontSize=8, leading=10, textColor=colors.HexColor("#444444"))
-    h1 = ParagraphStyle("h1", parent=base["Title"], fontSize=16, alignment=0, spaceAfter=2)
-    h2 = ParagraphStyle("h2", parent=base["Heading2"], fontSize=11, spaceBefore=8, spaceAfter=3)
+    h1 = ParagraphStyle(
+        "h1", parent=body, fontName=f"{fonts.BASE}-Bold", fontSize=16, leading=21, spaceAfter=2
+    )
+    h2 = ParagraphStyle(
+        "h2", parent=body, fontName=f"{fonts.BASE}-Bold", fontSize=11, spaceBefore=8, spaceAfter=3
+    )
     buf = io.BytesIO()
     ref = s["reference"] + (f"  (revision {s['revision']})" if s["revision"] > 1 else "")
     doc = SimpleDocTemplate(
@@ -151,6 +153,8 @@ def render(
             TableStyle(
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+                    ("FONTNAME", (0, 0), (-1, -1), fonts.BASE),
+                    ("FONTNAME", (0, 0), (-1, 0), f"{fonts.BASE}-Bold"),
                     ("FONTSIZE", (0, 0), (-1, -1), 9),
                     ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),

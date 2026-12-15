@@ -338,6 +338,14 @@ def register_at_clinic(
     return reg, True
 
 
+def own_clinics(db: Session, user: User, patient_id: uuid.UUID) -> list[tuple[Clinic, str | None]]:
+    patient = get_own(db, user, patient_id)
+    mine = set(
+        db.scalars(select(ClinicRegistration.clinic_id).where(ClinicRegistration.patient_id == patient.id))
+    )
+    return [(c, city) for c, city in clinic_directory(db) if c.id in mine]
+
+
 def self_register_at_clinic(
     db: Session, user: User, patient_id: uuid.UUID, clinic_id: uuid.UUID, data: dict
 ) -> tuple[ClinicRegistration, bool]:
