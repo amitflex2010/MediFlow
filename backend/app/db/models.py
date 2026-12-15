@@ -25,6 +25,16 @@ from app.modules.identity.models import (  # noqa: F401
     RefreshToken,
     User,
 )
+from app.modules.labs.models import (  # noqa: F401,E402
+    LabOrder,
+    LabOrderEvent,
+    LabOrderItem,
+    LabTest,
+    LabTestParameter,
+    Report,
+    ReportResult,
+    ReportReview,
+)
 from app.modules.patients.models import (  # noqa: F401,E402
     ClinicPatientCounter,
     ClinicRegistration,

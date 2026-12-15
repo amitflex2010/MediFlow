@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import { ReportCard, ReportUpload, Select, type Report } from '../components/Reports'
+import { Alert, Loading, Table } from '../components/ui'
+import { useLoad } from '../lib/useLoad'
+
+interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
+interface Order { id: string; reference: string; status: string; clinic_name: string; doctor_name: string; tests: string[]; created_at: string }
+interface Clinic { id: string; name: string }
+
+const name = (p: Profile) => `${p.first_name} ${p.last_name ?? ''}`.trim() + (p.relationship === 'self' ? ' (me)' : ` (${p.relationship})`)
+
+/** The patient's tests and reports, per profile, and upload of reports from elsewhere. */
+export function MyReports() {
+  const profiles = useLoad<Profile[]>('/me/patients')
+  const [pick, setPick] = useState('')
+  const pid = pick || profiles.data?.[0]?.id || ''
+  return (
+    <>
+      <h1>My reports</h1>
+      {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
+      {profiles.loading && !profiles.data ? <Loading /> : (
+        <>
+          <Select id="rep-profile" label="Profile" value={pid} onChange={setPick}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</Select>
+          {pid && <ForProfile key={pid} pid={pid} />}
+        </>
+      )}
+    </>
+  )
+}
+
+function ForProfile({ pid }: { pid: string }) {
+  const clinics = useLoad<Clinic[]>(`/me/patients/${pid}/clinics`).data
+  const orders = useLoad<Order[]>(`/me/patients/${pid}/lab-orders`)
+  const reports = useLoad<Report[]>(`/me/patients/${pid}/reports`)
+  const [pick, setPick] = useState('')
+  const clinicId = pick || clinics?.[0]?.id || ''
+  return (
+    <>
+      {(orders.error || reports.error) && <Alert kind="error">{orders.error || reports.error}</Alert>}
+      <h2>Tests ordered</h2>
+      <Table rows={orders.data ?? []} rowKey={(o) => o.id} empty="No tests ordered" columns={[
+        { header: 'Date', cell: (o) => new Date(o.created_at).toLocaleDateString([], { dateStyle: 'medium' }) },
+        { header: 'Reference', cell: (o) => o.reference },
+        { header: 'Tests', cell: (o) => o.tests.join(', ') },
+        { header: 'Doctor / clinic', cell: (o) => `${o.doctor_name}, ${o.clinic_name}` },
+        { header: 'Status', cell: (o) => o.status },
+      ]} />
+      <h2>Upload a report</h2>
+      {clinics?.length === 0 ? <p>Book an appointment first: reports are shared with a clinic you are registered at.</p> : (
+        <ReportUpload path={`/me/patients/${pid}/reports`} idPrefix="mine" extra={{ clinic_id: clinicId }} onDone={reports.reload} choices={(
+          <Select id="mine-clinic" label="Share with" value={clinicId} onChange={setPick}>{clinics?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+        )} />
+      )}
+      <h2>Reports</h2>
+      {reports.data?.length === 0 && <p>No reports yet.</p>}
+      {reports.data?.map((r) => <ReportCard key={r.id} report={r} onChange={reports.reload} />)}
+    </>
+  )
+}

@@ -9,6 +9,7 @@ from app.api import (
     consultations,
     doctors,
     health,
+    labs,
     patients_self,
     patients_staff,
     platform,
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
         records.router,
         consultations.router,
         prescriptions.router,
+        labs.router,
     ):
         app.include_router(r, prefix="/api/v1")
     return app

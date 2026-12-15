@@ -71,6 +71,19 @@ def _clean():
                 ),
                 {"g": generic, "s": strength, "f": form},
             )
+        cbc = c.execute(
+            text(
+                "insert into lab_tests (name, category, kind, sample_type) "
+                "values ('Complete blood count', 'Haematology', 'lab', 'Blood') returning id"
+            )
+        ).scalar()
+        c.execute(
+            text(
+                "insert into lab_test_parameters (test_id, position, name, unit) "
+                "values (:t, 1, 'Haemoglobin', 'g/dL')"
+            ),
+            {"t": cbc},
+        )
         c.execute(
             text(
                 "insert into specializations (name, parent_id) select 'Interventional Cardiology', id "

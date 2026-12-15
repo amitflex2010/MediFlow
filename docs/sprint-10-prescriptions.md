@@ -36,8 +36,10 @@ email, doctor name, qualifications and registration, patient, consultation date,
 revision, issue time and an integrity code. It is drawn **from the issued snapshot**, not live data, so later changes to the
 clinic, doctor or catalogue cannot alter it; superseded revisions carry a "superseded" banner. Downloads are audited and sent
 `no-store`. Signature is an electronic issue statement by the logged-in treating doctor, not a certified digital signature.
-**Limitation:** the PDF uses built-in fonts, so non-Latin text (for example Devanagari) prints as `?`. Embedding a Unicode
-font is the follow-up; the on-screen prescription is unaffected.
+**Fonts:** the PDF embeds Noto Sans (`backend/app/assets/fonts`, SIL OFL licence) and shapes text with HarfBuzz, so
+Latin, Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi and Oriya print correctly. Other
+characters (for example Urdu or emoji) print as `?`. Copying or searching Indic text inside the PDF may not return
+the exact characters, although the printed page is right.
 
 ## Patient access
 `/me/patients/{id}/prescriptions`, `/me/prescriptions/{id}`: only issued or superseded prescriptions of profiles the

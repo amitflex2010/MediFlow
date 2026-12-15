@@ -68,6 +68,13 @@ def clinic_directory(_: Principal = me, db: Session = Depends(get_db)):
     return [ClinicDirectoryEntry(id=c.id, name=c.name, city=city) for c, city in service.clinic_directory(db)]
 
 
+@router.get("/me/patients/{patient_id}/clinics", response_model=list[ClinicDirectoryEntry])
+def my_clinics(patient_id: uuid.UUID, p: Principal = me, db: Session = Depends(get_db)):
+    """Clinics this profile is registered at."""
+    rows = service.own_clinics(db, p.user, patient_id)
+    return [ClinicDirectoryEntry(id=c.id, name=c.name, city=city) for c, city in rows]
+
+
 @router.post("/me/patients/{patient_id}/clinic-registrations", response_model=RegistrationOut)
 def register_at_clinic(
     patient_id: uuid.UUID,

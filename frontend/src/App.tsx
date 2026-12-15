@@ -5,6 +5,10 @@ import { EmptyState, Loading } from './components/ui'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Role } from './lib/nav'
 import { Audit } from './pages/Audit'
+import { LabTests } from './pages/LabTests'
+import { Labs } from './pages/Labs'
+import { MyReports } from './pages/MyReports'
+import { ReportInbox } from './pages/ReportInbox'
 import { Medicines } from './pages/Medicines'
 import { MyPrescriptions } from './pages/MyPrescriptions'
 import { Prescription } from './pages/Prescription'
@@ -61,6 +65,10 @@ export default function App() {
             <Route path="/specializations" element={<Guard roles={['clinic_admin', 'super_admin']}><Specializations /></Guard>} />
             <Route path="/workspace" element={<Guard roles={['doctor']}><Workspace /></Guard>} />
             <Route path="/workspace/:id/prescription" element={<Guard roles={['doctor']}><Prescription /></Guard>} />
+            <Route path="/workspace/:id/labs" element={<Guard roles={['doctor']}><Labs /></Guard>} />
+            <Route path="/reports" element={<Guard roles={['doctor']}><ReportInbox /></Guard>} />
+            <Route path="/my/reports" element={<Guard roles={['patient']}><MyReports /></Guard>} />
+            <Route path="/lab-tests" element={<Guard roles={['clinic_admin', 'super_admin']}><LabTests /></Guard>} />
             <Route path="/medicines" element={<Guard roles={['clinic_admin', 'super_admin']}><Medicines /></Guard>} />
             <Route path="/my/prescriptions" element={<Guard roles={['patient']}><MyPrescriptions /></Guard>} />
             <Route path="/workspace/:id/consult" element={<Guard roles={['doctor']}><Consultation /></Guard>} />

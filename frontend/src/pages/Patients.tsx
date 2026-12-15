@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ReportUpload } from '../components/Reports'
 import { Alert, Button, FormField, Modal, Table } from '../components/ui'
 import { api, ApiError, post, patch } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -68,17 +69,19 @@ export function Patients() {
           { header: 'Mobile', cell: (h) => h.mobile_masked ?? '—' },
         ]} />
       )}
-      <DetailModal base={base} detail={detail} canEdit={can('patient:register')} onClose={() => setDetail(null)} onChange={setDetail} />
+      <DetailModal base={base} detail={detail} canEdit={can('patient:register')} canUpload={can('report:upload')} onClose={() => setDetail(null)} onChange={setDetail} />
       <NewPatient base={base} open={mode === 'new'} onClose={() => setMode(null)} onDone={registered} />
       <FindExisting base={base} open={mode === 'find'} onClose={() => setMode(null)} onDone={registered} />
     </>
   )
 }
 
-function DetailModal({ base, detail, canEdit, onClose, onChange }: { base: string; detail: Detail | null; canEdit: boolean; onClose: () => void; onChange: (d: Detail) => void }) {
+function DetailModal({ base, detail, canEdit, canUpload, onClose, onChange }: { base: string; detail: Detail | null; canEdit: boolean; canUpload: boolean; onClose: () => void; onChange: (d: Detail) => void }) {
   const [city, setCity] = useState('')
   const [err, setErr] = useState('')
+  const [uploaded, setUploaded] = useState('')
   useEffect(() => setCity(detail?.address.city ?? ''), [detail])
+  useEffect(() => setUploaded(''), [detail?.id])
   if (!detail) return null
   const save = async () => {
     try { onChange(await patch<Detail>(`${base}/${detail.id}`, { address: { ...detail.address, city } })); setErr('') }
@@ -101,6 +104,13 @@ function DetailModal({ base, detail, canEdit, onClose, onChange }: { base: strin
           <FormField id="d-city" label="City" value={city} onChange={(e) => setCity(e.target.value)} />
           <div style={{ marginBottom: '1rem' }}><Button onClick={save}>Save</Button></div>
         </div>
+      )}
+      {canUpload && (
+        <section aria-label="Add a report">
+          <h3>Add a lab or diagnostic report</h3>
+          {uploaded === detail.id && <Alert kind="success">Report uploaded. The treating doctor can now review it.</Alert>}
+          <ReportUpload key={detail.id} path={`${base}/${detail.id}/reports`} idPrefix="desk" extra={{ source: 'external_lab' }} onDone={() => setUploaded(detail.id)} />
+        </section>
       )}
     </Modal>
   )
