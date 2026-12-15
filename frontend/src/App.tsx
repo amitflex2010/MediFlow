@@ -5,6 +5,9 @@ import { EmptyState, Loading } from './components/ui'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Role } from './lib/nav'
 import { Audit } from './pages/Audit'
+import { Chart } from './pages/Chart'
+import { RecordSharing } from './pages/RecordSharing'
+import { Workspace } from './pages/Workspace'
 import { FrontDesk } from './pages/FrontDesk'
 import { QueuePage } from './pages/Queue'
 import { Appointments } from './pages/Appointments'
@@ -52,6 +55,9 @@ export default function App() {
             <Route path="/my/schedule" element={<Guard roles={['doctor']}><Schedule selfMode /></Guard>} />
             <Route path="/my/doctor" element={<Guard roles={['doctor']}><DoctorDetail selfMode /></Guard>} />
             <Route path="/specializations" element={<Guard roles={['clinic_admin', 'super_admin']}><Specializations /></Guard>} />
+            <Route path="/workspace" element={<Guard roles={['doctor']}><Workspace /></Guard>} />
+            <Route path="/workspace/:id" element={<Guard roles={['doctor']}><Chart /></Guard>} />
+            <Route path="/my/sharing" element={<Guard roles={['patient']}><RecordSharing /></Guard>} />
             <Route path="/front-desk" element={<Guard roles={['clinic_admin', 'receptionist']}><FrontDesk /></Guard>} />
             <Route path="/queue" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><QueuePage /></Guard>} />
             <Route path="/appointments" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Appointments /></Guard>} />
