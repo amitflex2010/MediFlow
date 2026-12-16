@@ -1,11 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal
+from app.core import mail
 from app.core.config import get_settings
 from app.core.errors import forbidden, not_found
+from app.core.limits import check
 from app.core.permissions import Perm
 from app.db.session import get_db
 from app.modules.audit import service as audit
@@ -106,6 +108,19 @@ def get_patient(patient_id: uuid.UUID, ctx=read, db: Session = Depends(get_db)):
 def update_patient(patient_id: uuid.UUID, data: StaffUpdate, ctx=write, db: Session = Depends(get_db)):
     p, clinic = ctx
     patient, reg = service.staff_update(db, clinic, p.user, patient_id, data)
+    return service.staff_out(patient, reg, p.can(Perm.CLINICAL_READ, clinic.id))
+
+
+@router.post("/{patient_id}/invite", response_model=StaffPatientOut)
+def invite_to_login(
+    patient_id: uuid.UUID, background: BackgroundTasks, ctx=write, db: Session = Depends(get_db)
+):
+    """Emails the patient a link to choose a password and see their own records."""
+    p, clinic = ctx
+    service.get_registered(db, clinic, patient_id)  # another clinic's requests must not use up the limit
+    check(db, "patient-invite", str(patient_id), 3, 3600)  # before the old link is cancelled
+    patient, reg, token = service.invite_to_login(db, clinic, p.user, patient_id)
+    background.add_task(mail.invite, str(patient.email), token)  # required by the invite
     return service.staff_out(patient, reg, p.can(Perm.CLINICAL_READ, clinic.id))
 
 

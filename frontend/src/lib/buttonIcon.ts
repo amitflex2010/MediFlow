@@ -12,7 +12,7 @@ const RULES: [RegExp, IconName][] = [
   [/^(edit|change|amend)/i, 'edit'],
   [/^sign in/i, 'signin'],
   [/^sign out/i, 'signout'],
-  [/^(email|send)/i, 'mail'],
+  [/^(email|send|invite)/i, 'mail'],
   [/^text /i, 'phone'],
   [/^call/i, 'bell'],
   [/^start/i, 'play'],

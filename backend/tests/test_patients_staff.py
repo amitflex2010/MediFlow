@@ -1,3 +1,5 @@
+from app.core import mail
+from app.core.config import get_settings
 from tests.conftest import register_patient
 
 API = "/api/v1"
@@ -249,3 +251,71 @@ def test_staff_can_set_and_then_remove_contact_details(client, staffed):
         None,
         "Ravi",
     )
+
+
+def invitable(client, staffed, monkeypatch, **over):
+    """A desk-registered adult whose email is verified, plus the activation tokens that get mailed."""
+    sent: list[str] = []
+    monkeypatch.setattr(mail, "invite", lambda to, token: sent.append(token))
+    pid = create(client, staffed, **{"email": "meera@pat.test", **over}).json()["id"]
+    url = f"{base(staffed)}/{pid}"
+    code = client.post(f"{url}/verify/request", headers=staffed["rec"], json={"channel": "email"}).json()
+    confirm = {"channel": "email", "code": code["dev_code"]}
+    r = client.post(f"{url}/verify/confirm", headers=staffed["rec"], json=confirm)
+    assert r.status_code == 200, r.text
+    return url, sent
+
+
+def activate(client, token):
+    return client.post(f"{API}/auth/activate", json={"token": token, "password": "Patient-pass-123"})
+
+
+def test_invited_patient_sets_a_password_and_sees_their_own_record(client, staffed, monkeypatch):
+    url, sent = invitable(client, staffed, monkeypatch)
+    r = client.post(f"{url}/invite", headers=staffed["rec"])
+    assert r.status_code == 200, r.text
+    assert r.json()["login"] == "invited" and sent[0] not in r.text  # the desk never sees the link
+    client.post(f"{url}/invite", headers=staffed["rec"])  # sent again: only the newest link works
+    assert activate(client, sent[0]).status_code == 400
+    assert activate(client, sent[1]).status_code == 204
+    login = client.post(f"{API}/auth/login", json={"email": "meera@pat.test", "password": "Patient-pass-123"})
+    head = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    mine = client.get(f"{API}/me/patients", headers=head).json()
+    assert [m["id"] for m in mine] == [url.rsplit("/", 1)[1]]
+    assert client.get(url, headers=staffed["rec"]).json()["login"] == "active"
+    assert client.post(f"{url}/invite", headers=staffed["rec"]).status_code == 409
+
+
+def test_correcting_the_email_cancels_an_unused_invitation(client, staffed, monkeypatch):
+    url, sent = invitable(client, staffed, monkeypatch)
+    client.post(f"{url}/invite", headers=staffed["rec"])
+    r = client.patch(url, headers=staffed["rec"], json={"email": "right@pat.test"})
+    assert (r.json()["login"], r.json()["email_verified"]) == ("none", False)
+    assert activate(client, sent[0]).status_code == 400
+    assert client.post(f"{url}/invite", headers=staffed["rec"]).status_code == 422
+    register_patient(client, email="meera@pat.test")  # the old address is free for its real owner
+
+
+def test_who_cannot_be_invited(client, staffed, monkeypatch):
+    plain = create(client, staffed, email="unverified@pat.test").json()
+    r = client.post(f"{base(staffed)}/{plain['id']}/invite", headers=staffed["rec"])
+    assert r.json()["error"]["code"] == "email_not_verified"
+    child, _ = invitable(
+        client,
+        staffed,
+        monkeypatch,
+        first_name="Tara",
+        mobile="9811122255",
+        date_of_birth="2018-05-01",
+        email="tara@pat.test",
+    )
+    assert client.post(f"{child}/invite", headers=staffed["rec"]).json()["error"]["code"] == "minor_patient"
+    assert client.post(f"{child}/invite", headers=staffed["doc"]).status_code == 403
+
+
+def test_too_many_invitations_leave_the_last_link_working(client, staffed, monkeypatch):
+    url, sent = invitable(client, staffed, monkeypatch)
+    monkeypatch.setattr(get_settings(), "rate_limit_factor", 1)
+    codes = [client.post(f"{url}/invite", headers=staffed["rec"]).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    assert activate(client, sent[-1]).status_code == 204

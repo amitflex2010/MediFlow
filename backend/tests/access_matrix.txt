@@ -85,6 +85,7 @@ POST /api/v1/clinics/{clinic_id}/patients/lookup: anyone=401 super_admin=403 oth
 POST /api/v1/clinics/{clinic_id}/patients/register-existing: anyone=401 super_admin=403 other_tenant=404 clinic_admin=200 doctor=403 receptionist=200 patient=403
 GET /api/v1/clinics/{clinic_id}/patients/{patient_id}: anyone=401 super_admin=403 other_tenant=404 clinic_admin=200 doctor=200 receptionist=200 patient=403
 PATCH /api/v1/clinics/{clinic_id}/patients/{patient_id}: anyone=401 super_admin=403 other_tenant=404 clinic_admin=200 doctor=403 receptionist=200 patient=403
+POST /api/v1/clinics/{clinic_id}/patients/{patient_id}/invite: anyone=401 super_admin=403 other_tenant=404 clinic_admin=422 doctor=403 receptionist=422 patient=403
 POST /api/v1/clinics/{clinic_id}/patients/{patient_id}/reports: anyone=401 super_admin=403 other_tenant=404 clinic_admin=201 doctor=409 receptionist=409 patient=403
 POST /api/v1/clinics/{clinic_id}/patients/{patient_id}/verify/confirm: anyone=401 super_admin=403 other_tenant=404 clinic_admin=422 doctor=403 receptionist=422 patient=403
 POST /api/v1/clinics/{clinic_id}/patients/{patient_id}/verify/request: anyone=401 super_admin=403 other_tenant=404 clinic_admin=200 doctor=403 receptionist=429 patient=403

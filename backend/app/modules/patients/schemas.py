@@ -198,6 +198,7 @@ class StaffPatientOut(BaseModel):
     emergency_contact: dict[str, Any]
     mobile_verified: bool
     email_verified: bool
+    login: Literal["none", "invited", "active"]
     is_minor: bool
     missing_fields: list[str] = []
     blood_group: str | None = None
