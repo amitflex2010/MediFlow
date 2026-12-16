@@ -69,23 +69,29 @@ class Status(BaseModel):
 
 class ClinicSettingIn(BaseModel):
     clinic_id: uuid.UUID
-    enabled: bool
+    enabled: bool | None = None  # left out: unchanged
+    agents_enabled: bool | None = None
 
 
 class ClinicSettingOut(BaseModel):
     clinic_id: uuid.UUID
     enabled: bool
     available: bool
+    agents_enabled: bool
 
 
 class ConsentChoice(BaseModel):
     clinic_id: uuid.UUID
     clinic_name: str
     granted: bool
+    ai_offered: bool  # the clinic uses AI assistance
+    agents_granted: bool
+    agents_offered: bool
 
 
 class ConsentIn(BaseModel):
-    granted: bool
+    granted: bool | None = None  # left out: unchanged
+    agents: bool | None = None
 
 
 class NoteIn(BaseModel):

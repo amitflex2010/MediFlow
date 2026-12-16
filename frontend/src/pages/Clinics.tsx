@@ -35,7 +35,7 @@ export function Clinics() {
           { header: 'Time zone', cell: (c) => c.timezone },
           { header: 'Phone', cell: (c) => c.phone ?? '—' },
           { header: 'Status', cell: (c) => c.status },
-          ...(can('clinic:manage') ? [{ header: 'AI assistance', cell: (c: Clinic) => <ClinicAiSwitch clinicId={c.id} name={c.name} /> }] : []),
+          ...(can('clinic:manage') ? [{ header: 'AI assistance', cell: (c: Clinic) => <ClinicAiSwitch clinicId={c.id} name={c.name} /> }, { header: 'AI agents', cell: (c: Clinic) => <ClinicAiSwitch clinicId={c.id} name={c.name} field="agents_enabled" /> }] : []),
         ]} />
       )}
       <Modal title="New clinic" open={open} onClose={() => setOpen(false)}>

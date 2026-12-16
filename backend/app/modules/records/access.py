@@ -21,6 +21,7 @@ ACTIONS = {
     "ai.summary": "Used AI to summarise records",
     "ai.note_draft": "Used AI to draft notes",
     "ai.lab_extraction": "Used AI to read a report",
+    "ai.agent_history": "Read records through an AI agent",
 }
 
 

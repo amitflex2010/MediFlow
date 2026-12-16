@@ -189,41 +189,53 @@ function Lines({ draft, busy, onAccept, onDiscard }: { draft: Extraction; busy: 
   )
 }
 
-export function ClinicAiSwitch({ clinicId, name }: { clinicId: string; name: string }) {
-  const setting = useLoad<{ enabled: boolean; available: boolean }>(`/ai/clinic-setting?clinic_id=${clinicId}`)
+export function ClinicAiSwitch({ clinicId, name, field = 'enabled' }: { clinicId: string; name: string; field?: 'enabled' | 'agents_enabled' }) {
+  const setting = useLoad<{ enabled: boolean; agents_enabled: boolean; available: boolean }>(`/ai/clinic-setting?clinic_id=${clinicId}`)
   const [err, setErr] = useState('')
+  const on = !!setting.data?.[field]
+  const what = field === 'enabled' ? 'AI' : 'AI agents'
   const flip = async () => {
     setErr('')
-    try { await put('/ai/clinic-setting', { clinic_id: clinicId, enabled: !setting.data?.enabled }); setting.reload() } catch (e) { setErr((e as Error).message) }
+    try { await put('/ai/clinic-setting', { clinic_id: clinicId, [field]: !on }); setting.reload() } catch (e) { setErr((e as Error).message) }
   }
   if (!setting.data) return <span>{setting.error || '…'}</span>
   return (
     <>
-      {setting.data.enabled ? 'On' : 'Off'}{' '}
-      <Button variant="secondary" onClick={flip} aria-label={`${setting.data.enabled ? 'Switch off' : 'Switch on'} AI for ${name}`}>{setting.data.enabled ? 'Switch off' : 'Switch on'}</Button>
-      {!setting.data.available && <><br /><small>No AI service is set up yet.</small></>}
+      {on ? 'On' : 'Off'}{' '}
+      <Button variant="secondary" onClick={flip} aria-label={`${on ? 'Switch off' : 'Switch on'} ${what} for ${name}`}>{on ? 'Switch off' : 'Switch on'}</Button>
+      {field === 'enabled' && !setting.data.available && <><br /><small>No AI service is set up yet.</small></>}
       {err && <Alert kind="error">{err}</Alert>}
     </>
   )
 }
 
+interface Choice { clinic_id: string; clinic_name: string; granted: boolean; ai_offered: boolean; agents_granted: boolean; agents_offered: boolean }
+
 export function AiConsents({ patientId }: { patientId: string }) {
-  const list = useLoad<{ clinic_id: string; clinic_name: string; granted: boolean }[]>(`/me/patients/${patientId}/ai-consents`)
+  const list = useLoad<Choice[]>(`/me/patients/${patientId}/ai-consents`)
   const [err, setErr] = useState('')
-  const set = async (clinic: string, granted: boolean) => {
+  const set = async (clinic: string, body: { granted: boolean } | { agents: boolean }) => {
     setErr('')
-    try { await put(`/me/patients/${patientId}/ai-consents/${clinic}`, { granted }); list.reload() } catch (e) { setErr((e as Error).message) }
+    try { await put(`/me/patients/${patientId}/ai-consents/${clinic}`, body); list.reload() } catch (e) { setErr((e as Error).message) }
   }
+  const builtIn = list.data?.filter((c) => c.ai_offered || c.granted) ?? []
+  const agents = list.data?.filter((c) => c.agents_offered || c.agents_granted) ?? []
+  const row = (clinic: Choice, on: boolean, what: string, flip: () => void) => (
+    <li key={clinic.clinic_id}>{clinic.clinic_name}: <strong>{on ? 'Allowed' : 'Not allowed'}</strong>{' '}
+      <Button variant="secondary" aria-label={`${on ? 'Stop' : 'Allow'} ${what} at ${clinic.clinic_name}`} onClick={flip}>{on ? 'Stop' : 'Allow'}</Button></li>
+  )
   return (
     <section aria-label="AI assistance">
       <h2>AI assistance</h2>
       <p>If you allow it, your doctor at that clinic may use an AI service run by another company (OpenAI) to summarise your records, tidy up their notes and read values from your reports. Parts of your records, and report files with your name on them, are sent to that company. A doctor checks everything before it is used. It also lets the assistant send a question you type to that company, only to work out its topic. You can say no and still get the same care, and you can change your mind at any time.</p>
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
-      {list.data?.length === 0 && <p>None of your clinics uses AI assistance.</p>}
-      <ul>{list.data?.map((c) => (
-        <li key={c.clinic_id}>{c.clinic_name}: <strong>{c.granted ? 'Allowed' : 'Not allowed'}</strong>{' '}
-          <Button variant="secondary" onClick={() => set(c.clinic_id, !c.granted)}>{c.granted ? 'Stop' : 'Allow'}</Button></li>
-      ))}</ul>
+      {list.data && builtIn.length === 0 && <p>None of your clinics uses AI assistance.</p>}
+      <ul>{builtIn.map((c) => row(c, c.granted, 'AI assistance', () => set(c.clinic_id, { granted: !c.granted })))}</ul>
+      {agents.length > 0 && <>
+        <h3>Staff AI agents</h3>
+        <p>Separately from the above: if you allow it, your treating doctor may let their own AI app read the records about you that they can see there, including any you have shared from other clinics. What it reads is sent to whichever company runs that app, which may not be OpenAI.</p>
+        <ul>{agents.map((c) => row(c, c.agents_granted, 'AI agents', () => set(c.clinic_id, { agents: !c.agents_granted })))}</ul>
+      </>}
     </section>
   )
 }

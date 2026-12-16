@@ -25,6 +25,7 @@ from app.modules.ai.schemas import (
     ClinicSettingIn,
     ClinicSettingOut,
     ConsentChoice,
+    ConsentIn,
     ExtractionAnswer,
     NoteAnswer,
     NoteFields,
@@ -110,6 +111,9 @@ def clinic_setting(db: Session, p: Principal, clinic_id: uuid.UUID) -> ClinicSet
         clinic_id=clinic_id,
         enabled=_enabled(db, clinic_id),
         available=providers.get_provider() is not None,
+        agents_enabled=bool(
+            db.scalar(select(AiClinicSetting.agents_enabled).where(AiClinicSetting.clinic_id == clinic_id))
+        ),
     )
 
 
@@ -117,9 +121,15 @@ def save_clinic_setting(db: Session, p: Principal, data: ClinicSettingIn) -> Cli
     clinic = _clinic(db, p, data.clinic_id)
     row = db.scalar(select(AiClinicSetting).where(AiClinicSetting.clinic_id == clinic.id).with_for_update())
     if row is None:
-        row = AiClinicSetting(tenant_id=clinic.tenant_id, clinic_id=clinic.id)
+        row = AiClinicSetting(
+            tenant_id=clinic.tenant_id, clinic_id=clinic.id, enabled=False, agents_enabled=False
+        )
         db.add(row)
-    row.enabled, row.updated_by, row.updated_at = data.enabled, p.user.id, _now()
+    if data.enabled is not None:
+        row.enabled = data.enabled
+    if data.agents_enabled is not None:
+        row.agents_enabled = data.agents_enabled
+    row.updated_by, row.updated_at = p.user.id, _now()
     audit.record(
         db,
         action="ai.clinic_setting",
@@ -127,25 +137,36 @@ def save_clinic_setting(db: Session, p: Principal, data: ClinicSettingIn) -> Cli
         resource_id=clinic.id,
         actor_user_id=p.user.id,
         tenant_id=clinic.tenant_id,
-        details={"enabled": data.enabled},
+        details=data.model_dump(exclude={"clinic_id"}, exclude_none=True),
     )
     db.commit()
     return clinic_setting(db, p, clinic.id)
 
 
 def consent_choices(db: Session, user: User, patient_id: uuid.UUID) -> list[ConsentChoice]:
-    """The patient's own clinics that use AI, plus any they have allowed before."""
+    """The patient's own clinics that use AI or agents, plus any they have allowed before."""
     patient = patients.get_records(db, user, patient_id)
     out = []
     for clinic, _ in patients.own_clinics(db, user, patient.id):
-        granted = _consented(db, patient.id, clinic.id)
-        if granted or _enabled(db, clinic.id):
-            out.append(ConsentChoice(clinic_id=clinic.id, clinic_name=clinic.name, granted=granted))
+        setting = db.scalar(select(AiClinicSetting).where(AiClinicSetting.clinic_id == clinic.id))
+        row = db.scalar(
+            select(AiConsent).where(AiConsent.patient_id == patient.id, AiConsent.clinic_id == clinic.id)
+        )
+        choice = ConsentChoice(
+            clinic_id=clinic.id,
+            clinic_name=clinic.name,
+            granted=bool(row and row.granted),
+            ai_offered=bool(setting and setting.enabled),
+            agents_granted=bool(row and row.agents_granted),
+            agents_offered=bool(setting and setting.agents_enabled),
+        )
+        if choice.granted or choice.ai_offered or choice.agents_granted or choice.agents_offered:
+            out.append(choice)
     return out
 
 
 def set_consent(
-    db: Session, user: User, patient_id: uuid.UUID, clinic_id: uuid.UUID, granted: bool
+    db: Session, user: User, patient_id: uuid.UUID, clinic_id: uuid.UUID, data: ConsentIn
 ) -> list[ConsentChoice]:
     patient = patients.get_records(db, user, patient_id)
     clinic = next((c for c, _ in patients.own_clinics(db, user, patient.id) if c.id == clinic_id), None)
@@ -157,10 +178,14 @@ def set_consent(
         .with_for_update()
     )
     if row is None:
-        row = AiConsent(patient_id=patient.id, clinic_id=clinic.id)
+        row = AiConsent(patient_id=patient.id, clinic_id=clinic.id, granted=False, agents_granted=False)
         db.add(row)
-    row.granted, row.updated_by, row.updated_at = granted, user.id, _now()
-    if not granted:  # undecided drafts go too
+    row.updated_by, row.updated_at = user.id, _now()
+    if data.granted is not None:
+        row.granted = data.granted
+    if data.agents is not None:
+        row.agents_granted = data.agents
+    if data.granted is False:  # undecided drafts go too
         db.execute(
             update(AiOutput)
             .where(
@@ -170,15 +195,17 @@ def set_consent(
             )
             .values(status="rejected", content=None, input_note=None, decided_at=_now(), decided_by=user.id)
         )
-    audit.record(
-        db,
-        action="ai.consent_given" if granted else "ai.consent_withdrawn",
-        resource_type="patient",
-        resource_id=patient.id,
-        actor_user_id=user.id,
-        tenant_id=clinic.tenant_id,
-        details={"clinic_id": str(clinic.id)},
-    )
+    for value, name in ((data.granted, "ai.consent"), (data.agents, "ai.agent_consent")):
+        if value is not None:
+            audit.record(
+                db,
+                action=f"{name}_{'given' if value else 'withdrawn'}",
+                resource_type="patient",
+                resource_id=patient.id,
+                actor_user_id=user.id,
+                tenant_id=clinic.tenant_id,
+                details={"clinic_id": str(clinic.id)},
+            )
     db.commit()
     return consent_choices(db, user, patient.id)
 

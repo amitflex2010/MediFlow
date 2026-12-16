@@ -34,6 +34,8 @@ export const NAV: NavItem[] = [
   { label: 'My bills', to: '/my/bills', roles: ['patient'] },
   { label: 'Assistant', to: '/my/assistant', roles: ['patient'] },
   { label: 'Notifications', to: '/my/notifications', roles: ['patient'] },
+  { label: 'Tasks', to: '/tasks', roles: ['clinic_admin', 'doctor', 'receptionist'] },
+  { label: 'AI agents', to: '/agents', roles: ['clinic_admin', 'doctor', 'receptionist', 'patient'] },
   { label: 'Users', to: '/users', roles: ['clinic_admin'] },
   { label: 'Audit log', to: '/audit', roles: ['clinic_admin', 'super_admin'] },
 ]

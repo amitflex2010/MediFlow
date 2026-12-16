@@ -57,7 +57,11 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
     if decoded is None:
         raise AppError(401, "not_authenticated", "Authentication required")
     # Status is re-checked from the database on every request so suspension is immediate.
-    user_id, version = decoded
+    return principal_for(db, *decoded)
+
+
+def principal_for(db: Session, user_id: uuid.UUID, version: int) -> Principal:
+    """Who this is now. Shared by sign-in tokens and agent keys, so both are refused alike."""
     user = db.get(User, user_id)
     if user is None or user.status != "active" or user.token_version != version:
         raise AppError(401, "not_authenticated", "Authentication required")
