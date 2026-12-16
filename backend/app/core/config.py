@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""  # empty: AI assistance is unavailable
     openai_model: str = "gpt-6.2-sol"
     rate_limit_factor: int = 1  # multiplies the request limits; tests raise it
+    state_dir: str = ""  # where services leave signs of life for the monitor; empty: nowhere
+    alert_email: str = ""  # who the monitor writes to
 
     @model_validator(mode="after")
     def _require_safe_settings_outside_dev(self) -> "Settings":

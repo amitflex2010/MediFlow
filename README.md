@@ -49,3 +49,7 @@ See `docs/sprint-2-access-model.md` for roles, tokens and tenant isolation, `doc
 - Data: UUID primary keys, timezone-aware UTC timestamps, snake_case status values.
 - Modules: `backend/app/modules/<capability>/` owns its models, schemas, services and routers.
 - Secrets: only `.env.example` templates are committed; real `.env` files are git-ignored.
+
+## Production
+
+One server with Docker Compose: see `docs/deployment.md`.

@@ -5,6 +5,7 @@ import getpass
 import os
 import sys
 
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 
 from app.core.permissions import Role
@@ -15,6 +16,10 @@ from app.modules.identity.models import Membership, User
 
 
 def create_super_admin(email: str, name: str, password: str) -> None:
+    try:  # the rule sign-in applies: an account it would refuse is of no use
+        TypeAdapter(EmailStr).validate_python(email)
+    except ValidationError:
+        sys.exit("That email address is not valid for signing in")
     if not password_is_strong(password):
         sys.exit("Password needs 10+ characters with letters and digits")
     with SessionLocal() as db:
