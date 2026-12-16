@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, require_perm
+from app.core import mail
 from app.core.config import get_settings
 from app.core.errors import forbidden
 from app.core.permissions import PERMISSION_CATALOGUE, ROLE_PERMISSIONS, Perm
@@ -56,10 +57,12 @@ def list_users(p: Principal = Depends(_admin(Perm.USER_READ)), db: Session = Dep
 @router.post("/users", response_model=UserCreated, status_code=201)
 def create_user(
     data: UserCreate,
+    background: BackgroundTasks,
     p: Principal = Depends(_admin(Perm.USER_MANAGE)),
     db: Session = Depends(get_db),
 ):
     user, raw = service.create_user(db, p.tenant_id, data, p.user)  # type: ignore[arg-type]
+    background.add_task(mail.invite, user.email, raw)
     dev = get_settings().environment == "development"
     return UserCreated(**_out(db, [user])[0].model_dump(), activation_token=raw if dev else None)
 

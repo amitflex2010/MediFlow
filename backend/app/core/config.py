@@ -34,13 +34,28 @@ class Settings(BaseSettings):
     smtp_from: str = "no-reply@mediflow.test"
     openai_api_key: str = ""  # empty: AI assistance is unavailable
     openai_model: str = "gpt-6.2-sol"
+    rate_limit_factor: int = 1  # multiplies the request limits; tests raise it
 
     @model_validator(mode="after")
-    def _require_real_secret_outside_dev(self) -> "Settings":
-        if self.environment != "development" and (
-            self.jwt_secret.startswith("dev-only") or len(self.jwt_secret) < 32
-        ):
-            raise ValueError("JWT_SECRET must be set to a strong value outside development")
+    def _require_safe_settings_outside_dev(self) -> "Settings":
+        if self.environment == "development":
+            return self
+        problems = [
+            message
+            for bad, message in (
+                (
+                    self.jwt_secret.startswith("dev-only") or len(self.jwt_secret) < 32,
+                    "JWT_SECRET must be set to a strong value",
+                ),
+                (":mediflow@" in self.database_url, "the database must not use the default password"),
+                (not self.cookie_secure, "COOKIE_SECURE must be true"),
+                (not self.app_url.startswith("https://"), "APP_URL must start with https://"),
+                (not self.smtp_host, "SMTP_HOST must be set, or nobody can be invited"),
+            )
+            if bad
+        ]
+        if problems:
+            raise ValueError("Outside development: " + "; ".join(problems))
         return self
 
 

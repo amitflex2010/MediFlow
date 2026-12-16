@@ -170,11 +170,13 @@ def create_one_time_token(db: Session, user: User, purpose: str) -> str:
     return raw
 
 
-def request_password_reset(db: Session, email: str) -> str | None:
+def request_password_reset(db: Session, email: str) -> tuple[str, str] | None:
+    """(purpose, token). Someone not yet activated gets a new activation link instead."""
     user = db.scalar(select(User).where(User.email == email.lower()))
-    if user is None or user.status != "active":
+    if user is None or user.status not in ("active", "pending"):
         return None
-    raw = create_one_time_token(db, user, "password_reset")
+    purpose = "activation" if user.status == "pending" else "password_reset"
+    raw = create_one_time_token(db, user, purpose)
     audit.record(
         db,
         action="auth.password_reset_requested",
@@ -183,7 +185,7 @@ def request_password_reset(db: Session, email: str) -> str | None:
         tenant_id=user.tenant_id,
     )
     db.commit()
-    return raw
+    return purpose, raw
 
 
 def consume_token(db: Session, purpose: str, raw: str, password: str) -> None:
