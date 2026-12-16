@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { download } from '../lib/api'
 import { AMBER, BLUE, GREEN, RED, seriesFrom, type Cell } from '../lib/chartData'
 import { useLoad } from '../lib/useLoad'
@@ -37,6 +37,15 @@ export function AnalyticsReport({ path, params, csvName }: { path: string; param
   const query = new URLSearchParams({ ...params, group, ...(from && { date_from: from }), ...(to && { date_to: to }) })
   const report = useLoad<Data>(`${path}?${query}`)
   const d = report.data
+  // a folded table is not printed, so open them for the print and fold them again after
+  useEffect(() => {
+    const opened: HTMLDetailsElement[] = []
+    const open = () => document.querySelectorAll<HTMLDetailsElement>('.charts details:not([open])').forEach((x) => { x.open = true; opened.push(x) })
+    const fold = () => opened.splice(0).forEach((x) => { x.open = false })
+    window.addEventListener('beforeprint', open)
+    window.addEventListener('afterprint', fold)
+    return () => { window.removeEventListener('beforeprint', open); window.removeEventListener('afterprint', fold) }
+  }, [])
   return (
     <>
       <div className="no-print" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'end' }}>
