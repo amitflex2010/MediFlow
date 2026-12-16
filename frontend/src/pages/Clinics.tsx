@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ClinicAiSwitch } from '../components/Ai'
 import { Alert, Button, FormField, Loading, Modal, Table } from '../components/ui'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -34,6 +35,7 @@ export function Clinics() {
           { header: 'Time zone', cell: (c) => c.timezone },
           { header: 'Phone', cell: (c) => c.phone ?? '—' },
           { header: 'Status', cell: (c) => c.status },
+          ...(can('clinic:manage') ? [{ header: 'AI assistance', cell: (c: Clinic) => <ClinicAiSwitch clinicId={c.id} name={c.name} /> }] : []),
         ]} />
       )}
       <Modal title="New clinic" open={open} onClose={() => setOpen(false)}>

@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = False
     smtp_from: str = "no-reply@mediflow.test"
+    openai_api_key: str = ""  # empty: AI assistance is unavailable
+    openai_model: str = "gpt-6.2-sol"
 
     @model_validator(mode="after")
     def _require_real_secret_outside_dev(self) -> "Settings":

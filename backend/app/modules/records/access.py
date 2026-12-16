@@ -18,6 +18,9 @@ ACTIONS = {
     "report.list": "Viewed the list of reports",
     "report.view": "Viewed a report",
     "report.download": "Opened a report file",
+    "ai.summary": "Used AI to summarise records",
+    "ai.note_draft": "Used AI to draft notes",
+    "ai.lab_extraction": "Used AI to read a report",
 }
 
 

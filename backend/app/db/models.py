@@ -1,5 +1,6 @@
 """Import every model so Alembic sees the full metadata."""
 
+from app.modules.ai.models import AiClinicSetting, AiConsent, AiOutput  # noqa: F401,E402
 from app.modules.analytics.models import HealthThreshold  # noqa: F401,E402
 from app.modules.appointments.models import Appointment, AppointmentNote, AppointmentStatusHistory  # noqa: F401,E402
 from app.modules.audit.models import AuditEvent  # noqa: F401
