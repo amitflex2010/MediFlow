@@ -36,6 +36,7 @@ import { QueuePage } from './pages/Queue'
 import { Appointments } from './pages/Appointments'
 import { BookAppointment } from './pages/BookAppointment'
 import { StaffBooking } from './pages/StaffBooking'
+import { ClinicEdit } from './pages/ClinicEdit'
 import { Clinics } from './pages/Clinics'
 import { DoctorDetail } from './pages/DoctorDetail'
 import { Doctors } from './pages/Doctors'
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/" element={<Guard><Home /></Guard>} />
             <Route path="/tenants" element={<Guard roles={['super_admin']}><Tenants /></Guard>} />
             <Route path="/clinics" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Clinics /></Guard>} />
+            <Route path="/clinics/:id/edit" element={<Guard roles={['clinic_admin']}><ClinicEdit /></Guard>} />
             <Route path="/doctors" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Doctors /></Guard>} />
             <Route path="/doctors/:id" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><DoctorDetail /></Guard>} />
             <Route path="/doctors/:id/schedule" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Schedule /></Guard>} />

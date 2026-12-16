@@ -133,6 +133,9 @@ def update_clinic(
 ) -> Clinic:
     clinic = get_clinic(db, tenant_id, clinic_id)
     changes = data.model_dump(exclude_unset=True, exclude_none=True, mode="json")
+    for k in ("phone", "email"):  # these may be cleared: an explicit null means "none"
+        if k in data.model_fields_set and getattr(data, k) is None:
+            changes[k] = None
     for k, v in changes.items():
         setattr(clinic, k, v)
     audit.record(

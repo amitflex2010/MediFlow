@@ -199,3 +199,32 @@ def test_audit_trail_and_append_only(client, platform, two_tenants):
         except Exception:
             raised = True
     assert raised
+
+
+def test_clinic_contact_can_be_cleared_and_other_fields_stay(client, two_tenants):
+    a = two_tenants["a"]
+    url = f"{API}/clinics/{a['clinic']['id']}"
+    full = {"phone": "020 1234", "email": "desk@alpha.test", "address": {"city": "Pune", "line1": "1 Road"}}
+    assert client.patch(url, headers=a["admin"], json=full).status_code == 200
+    r = client.patch(url, headers=a["admin"], json={"phone": None, "email": None})
+    assert r.status_code == 200, r.text
+    assert (r.json()["phone"], r.json()["email"], r.json()["address"]["city"]) == (None, None, "Pune")
+
+
+def test_overlapping_hours_are_refused_and_a_deactivated_clinic_can_come_back(client, two_tenants):
+    a = two_tenants["a"]
+    url = f"{API}/clinics/{a['clinic']['id']}"
+
+    def hours(*periods):
+        return {"operating_hours": {"mon": [{"open": o, "close": c} for o, c in periods]}}
+
+    for bad in (hours(("09:00", "17:00"), ("09:00", "17:00")), hours(("12:00", "15:00"), ("09:00", "13:00"))):
+        assert client.patch(url, headers=a["admin"], json=bad).status_code == 422
+    touching = hours(("09:00", "13:00"), ("13:00", "17:00"))
+    assert client.patch(url, headers=a["admin"], json=touching).status_code == 200
+
+    assert client.patch(url, headers=a["admin"], json={"status": "inactive"}).status_code == 200
+    listed = client.get(f"{API}/clinics", headers=a["admin"]).json()
+    assert [c["status"] for c in listed if c["id"] == a["clinic"]["id"]] == ["inactive"]
+    assert client.get(url, headers=a["admin"]).status_code == 200
+    assert client.patch(url, headers=a["admin"], json={"status": "active"}).json()["status"] == "active"

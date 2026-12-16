@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { Guard } from './App'
 import { Alert, Table } from './components/ui'
 import * as auth from './lib/auth'
+import { toContactForm, toContactPatch } from './lib/contactForm'
+import { hoursProblem, nextPeriod, toForm, toPatch, type Clinic } from './lib/clinicForm'
 import { navFor, primaryRole } from './lib/nav'
 
 const state = (over: Partial<ReturnType<typeof auth.useAuth>>) =>
@@ -19,6 +21,42 @@ describe('ui', () => {
   it('alert text is not color-only', () => {
     render(<Alert kind="error">boom</Alert>)
     expect(screen.getByRole('alert')).toHaveTextContent('Error: boom')
+  })
+})
+
+describe('clinic form', () => {
+  const clinic: Clinic = {
+    id: 'c1', name: 'Main', code: 'MAIN', status: 'active', timezone: 'Asia/Kolkata', phone: '123', email: null,
+    address: { city: 'Pune' }, operating_hours: { mon: [{ open: '09:00', close: '13:00' }, { open: '17:00', close: '20:00' }] },
+    settings: { notifications: { daily_summary: true }, booking: { min_notice_minutes: 90 } },
+  }
+  it('saves what it loaded without dropping other settings or a second period', () => {
+    const body = toPatch(toForm(clinic), clinic)
+    expect(body.settings).toEqual(clinic.settings)
+    expect(body.operating_hours).toEqual(clinic.operating_hours)
+    expect(body.address).toEqual({ city: 'Pune' })
+  })
+  it('empty boxes mean none: cleared contact, standard rule, no hours', () => {
+    const form = { ...toForm(clinic), phone: ' ', noticeHours: '', cutoffHours: '1.5', hours: { mon: [] } }
+    const body = toPatch(form, clinic)
+    expect(body.phone).toBeNull()
+    expect(body.operating_hours).toEqual({})
+    expect(body.settings.booking).toEqual({ cancel_cutoff_minutes: 90 })
+  })
+  it('refuses overlapping periods and never creates one by adding', () => {
+    const form = toForm(clinic)
+    expect(hoursProblem(form)).toBe('')
+    const twice = { ...form, hours: { mon: [{ open: '09:00', close: '17:00' }, { open: '09:00', close: '17:00' }] } }
+    expect(hoursProblem(twice)).toBe('Monday: the periods overlap.')
+    expect(nextPeriod([{ open: '09:00', close: '13:00' }])).toEqual({ open: '13:00', close: '16:00' })
+  })
+})
+
+describe('patient contact form', () => {
+  it('keeps what it loaded and sends an emptied box as null', () => {
+    const form = toContactForm({ mobile: '+919876543210', email: 'a@b.in', address: { city: 'Pune', state: 'MH' }, emergency_contact: { name: 'Ravi' } })
+    expect(toContactPatch(form).address).toMatchObject({ city: 'Pune', state: 'MH', line1: null })
+    expect(toContactPatch({ ...form, email: ' ' })).toMatchObject({ mobile: '+919876543210', email: null, emergency_contact: { name: 'Ravi', mobile: null } })
   })
 })
 

@@ -15,7 +15,7 @@ As of 2026-12-16. "Before go-live" items need a decision or action before real p
 | # | Limit |
 |---|---|
 | 6 | One server: any failure or update interrupts service |
-| 7 | Messages are email and in-app only. No SMS or WhatsApp, so **Verify mobile** cannot deliver a code outside development |
+| 7 | Messages are email and in-app only. No SMS or WhatsApp, so a mobile number cannot be verified; verify by email |
 | 8 | No online payment; payments are recorded by staff |
 | 9 | "Teleconsultation" is only a booking type; there is no video call |
 | 10 | No ABDM/ABHA or FHIR exchange (deferred) |

@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.core.otp import DefaultOtpSender
 from app.modules.notifications import service
 from app.modules.notifications.delivery import RETRY_MINUTES, SmtpTransport, tick
@@ -273,3 +275,10 @@ def test_email_codes_go_over_smtp_when_it_is_configured(monkeypatch):
     DefaultOtpSender().send("email", "a@b.test", "123456")
     DefaultOtpSender().send("mobile", "+919876500000", "123456")  # no SMS provider
     assert [m[0] for m in box.sent] == ["a@b.test"] and "123456" in box.sent[0][3]
+
+
+def test_outside_development_a_text_code_is_refused_not_pretended(monkeypatch):
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    with pytest.raises(AppError) as refused:
+        DefaultOtpSender().send("mobile", "+919876500000", "123456")
+    assert refused.value.code == "channel_unavailable"

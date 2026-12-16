@@ -15,12 +15,17 @@ class OtpSender(Protocol):
 
 
 class DefaultOtpSender:
-    """Emails the code when SMTP is configured. Otherwise nothing is delivered and only development
-    exposes the code."""
+    """Emails the code when SMTP is configured. There is no SMS provider: outside development, say so
+    rather than claim a code was sent. Development exposes the code on screen instead."""
 
     def send(self, channel: str, destination: str, code: str) -> None:
-        if channel != "email" or not get_settings().smtp_host:
+        s = get_settings()
+        if channel != "email" or not s.smtp_host:
             log.info("otp issued via %s (delivery provider not configured)", channel)
+            if s.environment != "development":
+                raise AppError(
+                    422, "channel_unavailable", "Text messages are not set up. Verify by email instead."
+                )
             return
         from app.modules.notifications.delivery import SmtpTransport  # it imports the models
 
