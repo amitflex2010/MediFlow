@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, FormField, Loading, Modal, Table } from '../components/ui'
+import { Icon } from '../components/icons'
+import { Alert, Button, buttonClass, FormField, Loading, Modal, Status, Table } from '../components/ui'
 import { SlotPicker, type Slot } from '../components/SlotPicker'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -59,13 +60,13 @@ export function Appointments() {
 
   return (
     <>
-      <h1>{isPatient ? 'My appointments' : 'Appointments'}</h1>
-      <p>
-        {isPatient ? <Link to="/book">Book an appointment</Link> : can('appointment:manage') && <Link to="/appointments/new">Book for a patient</Link>}
-      </p>
+      <div className="page-head">
+        <h1>{isPatient ? 'My appointments' : 'Appointments'}</h1>
+        {isPatient ? <Link className={buttonClass()} to="/book"><Icon name="add" />Book an appointment</Link> : can('appointment:manage') && <Link className={buttonClass()} to="/appointments/new"><Icon name="add" />Book for a patient</Link>}
+      </div>
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
-      <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '1rem' }}>
+      <div className="toolbar">
         {isPatient && <ProfileSelect profiles={profiles.data ?? []} value={who} onChange={setWho} all="Everyone" />}
         {!isPatient && (
           <div><label htmlFor="f-clinic">Clinic</label><br />
@@ -85,11 +86,11 @@ export function Appointments() {
       </div>
       {list.loading ? <Loading /> : (
         <Table rows={list.data ?? []} rowKey={(a) => a.id} empty="No appointments found" columns={[
-          { header: 'When', cell: (a) => <button onClick={() => show(a)} style={{ all: 'unset', cursor: 'pointer', color: 'var(--c-primary)', textDecoration: 'underline' }}>{when(a)}</button> },
+          { header: 'When', cell: (a) => <button type="button" className="linklike" onClick={() => show(a)}>{when(a)}</button> },
           { header: 'Patient', cell: (a) => a.patient_name },
           { header: 'Doctor', cell: (a) => a.doctor_name },
           { header: 'Clinic', cell: (a) => a.clinic_name },
-          { header: 'Status', cell: (a) => <>{human(a.status)}{a.needs_attention && <strong title="Doctor's hours changed"> ⚠ needs attention</strong>}</> },
+          { header: 'Status', cell: (a) => <><Status value={a.status} />{a.needs_attention && <strong title="Doctor's hours changed"> ⚠ needs attention</strong>}</> },
           { header: 'Ref', cell: (a) => a.reference },
           ...(can('billing:manage') ? [{ header: 'Bill', cell: (a: Appt) => (['cancelled', 'no_show', 'requested'].includes(a.status) ? '—' : <Link to={`/billing/new?appointment=${a.id}&clinic=${a.clinic_id}`}>Invoice</Link>) }] : []),
           { header: 'Actions', cell: (a) => a.actions.filter((x) => !QUEUE_ACTIONS.includes(x)).map((x) => <Button key={x} variant="secondary" onClick={() => run(a, x)}>{x === 'confirmed' && ['checked_in', 'waiting'].includes(a.status) ? 'Undo check-in' : LABEL[x] ?? x}</Button>) },

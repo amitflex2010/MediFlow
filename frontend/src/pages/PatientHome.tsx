@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ProfileSelect, type Profile } from '../components/ProfileSelect'
-import { Alert, Loading } from '../components/ui'
+import { Alert, Loading, Status } from '../components/ui'
 import { useLoad } from '../lib/useLoad'
 
 interface Appt { id: string; reference: string; status: string; start_at: string; timezone: string; doctor_name: string; clinic_name: string }
@@ -38,7 +38,7 @@ function Appointments({ title, rows, empty }: { title: string; rows: Appt[]; emp
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
-      {rows.length === 0 ? <p>{empty}</p> : <ul>{rows.map((a) => <li key={a.id}><strong>{when(a)}</strong><br />{a.doctor_name}, {a.clinic_name} · {a.status.replaceAll('_', ' ')} · {a.reference}</li>)}</ul>}
+      {rows.length === 0 ? <p>{empty}</p> : <ul>{rows.map((a) => <li key={a.id}><strong>{when(a)}</strong><br />{a.doctor_name}, {a.clinic_name} · <Status value={a.status} /> · {a.reference}</li>)}</ul>}
       <Link to="/my/appointments">All appointments</Link>
     </section>
   )

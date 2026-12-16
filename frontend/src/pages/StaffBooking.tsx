@@ -43,17 +43,20 @@ export function StaffBooking() {
 
   return (
     <>
-      <h1>Book for a patient</h1>
-      <p><Link to="/appointments">Back to appointments</Link></p>
+      <div className="page-head">
+        <h1>Book for a patient</h1>
+        <Link to="/appointments">Back to appointments</Link>
+      </div>
       {done && <Alert kind="success">{done}</Alert>}
       {err && <Alert kind="error">{err}</Alert>}
-      <div><label htmlFor="sb-clinic"><strong>Clinic</strong></label>{' '}
+      <div className="toolbar"><label htmlFor="sb-clinic"><strong>Clinic</strong></label>{' '}
         <select id="sb-clinic" value={clinicId} onChange={(e) => { setClinicId(e.target.value); setDoctorId(''); setSlot(null) }}>
           {clinics.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></div>
+      <section className="panel" aria-label="Patient">
       <h2>1. Patient</h2>
       {patient ? (
-        <p><strong>{patient.name}</strong> ({patient.clinic_patient_number}) <Button variant="secondary" onClick={() => setPatient(null)}>Change</Button></p>
+        <p className="chosen"><span><strong>{patient.name}</strong> ({patient.clinic_patient_number})</span> <Button variant="secondary" onClick={() => setPatient(null)}>Change</Button></p>
       ) : (
         <>
           <form onSubmit={search} style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
@@ -68,8 +71,10 @@ export function StaffBooking() {
           ]} />
         </>
       )}
+      </section>
+      <section className="panel" aria-label="Doctor and time">
       <h2>2. Doctor and time</h2>
-      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         <div><label htmlFor="sb-doctor">Doctor</label><br />
           <select id="sb-doctor" value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setSlot(null) }}>
             <option value="">Select</option>{doctors.data?.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
@@ -87,6 +92,7 @@ export function StaffBooking() {
           <Button onClick={book}>Book {slot.local_date} {slot.local_start}</Button>
         </div>
       )}
+      </section>
     </>
   )
 }

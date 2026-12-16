@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FormField, Loading } from './ui'
+import { Button, FormField, Loading } from './ui'
 import { emptyReason } from '../lib/slots'
 import { useLoad } from '../lib/useLoad'
 
@@ -14,6 +14,7 @@ export function SlotPicker({ doctorId, clinicId, ctype, discover, picked, onPick
 }) {
   const [date, setDate] = useState(iso(new Date(Date.now() + 864e5)))
   const base = discover ? `/discover/doctors/${doctorId}/availability` : `/doctors/${doctorId}/availability`
+  const shift = (days: number) => date && setDate(iso(new Date(new Date(date).getTime() + days * 864e5)))
   const to = iso(new Date(new Date(date).getTime() + 2 * 864e5))
   const { data, loading, error } = useLoad<Availability>(
     `${base}?clinic_id=${clinicId}&from_date=${date}&to_date=${to}&consultation_type=${ctype}`, !!date,
@@ -22,25 +23,27 @@ export function SlotPicker({ doctorId, clinicId, ctype, discover, picked, onPick
   data?.slots.forEach((s) => byDay.set(s.local_date, [...(byDay.get(s.local_date) ?? []), s]))
   return (
     <div>
-      <FormField id="slot-date" label="Show slots from" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <div className="actions" style={{ alignItems: 'flex-end', marginBottom: '1rem' }}>
+        <div style={{ marginBottom: '-1rem' }}><FormField id="slot-date" label="Show slots from" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <Button type="button" variant="secondary" onClick={() => shift(-3)}>Earlier days</Button>
+        <Button type="button" variant="secondary" onClick={() => shift(3)}>Later days</Button>
+      </div>
       {loading && <Loading />}
       {error && <p role="alert">{error}</p>}
       {!loading && data && byDay.size === 0 && <p role="status">{emptyReason(data.has_working_hours, discover)}</p>}
       {[...byDay].map(([day, slots]) => (
-        <div key={day} style={{ marginBottom: '.75rem' }}>
+        <div key={day} className="slot-day">
           <strong>{new Date(day + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</strong>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem', marginTop: '.25rem' }}>
+          <div className="slots">
             {slots.map((s) => (
-              <button key={s.start_at} type="button" onClick={() => onPick(s)} aria-pressed={picked === s.start_at}
-                style={{ padding: '.3rem .6rem', borderRadius: 6, border: '1px solid var(--c-primary)', cursor: 'pointer',
-                  background: picked === s.start_at ? 'var(--c-primary)' : 'white', color: picked === s.start_at ? 'white' : 'var(--c-primary)' }}>
+              <button key={s.start_at} type="button" className="slot" onClick={() => onPick(s)} aria-pressed={picked === s.start_at}>
                 {s.local_start}
               </button>
             ))}
           </div>
         </div>
       ))}
-      {data && <p style={{ fontSize: '.85em', color: '#555' }}>Times are in the clinic's time zone ({data.timezone}).</p>}
+      {data && <p className="muted" style={{ fontSize: '.875rem' }}>Times are in the clinic's time zone ({data.timezone}).</p>}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { Alert, Table } from './components/ui'
 import * as auth from './lib/auth'
 import { toContactForm, toContactPatch } from './lib/contactForm'
 import { emptyReason } from './lib/slots'
+import { buttonIcon } from './lib/buttonIcon'
 import { hoursProblem, nextPeriod, toForm, toPatch, type Clinic } from './lib/clinicForm'
 import { navFor, primaryRole } from './lib/nav'
 
@@ -66,6 +67,15 @@ describe('empty slot list', () => {
     expect(emptyReason(true, false)).toContain('Try another date')
     expect(emptyReason(false, false)).toContain('no working hours')
     expect(emptyReason(false, true)).toContain('contact the clinic')
+  })
+})
+
+describe('button pictures', () => {
+  it('matches the action, and undoing is not shown as doing', () => {
+    expect(buttonIcon('Save clinic')).toBe('save')
+    expect(buttonIcon('Undo check-in')).toBe('undo')
+    expect(buttonIcon('Check in')).toBe('tick')
+    expect(buttonIcon('Something else')).toBeUndefined()
   })
 })
 
