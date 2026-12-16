@@ -6,7 +6,7 @@ Sign in with your email and password. New staff get an email with a link to set 
 ## Clinic owner or admin
 
 **Set up, in this order**
-1. **Clinics** → New clinic.
+1. **Clinics** → New clinic, then **Edit** for its address, opening hours and booking rules.
 2. **Users** → Invite user (receptionists and other admins).
 3. **Doctors** → Add doctor. Open the doctor, check their documents and mark them verified: patients can only
    book verified doctors.
@@ -23,7 +23,8 @@ did what, **Users** to suspend leavers.
 ## Reception
 - **Front desk** shows today: who is expected, waiting and with the doctor. Check patients in from here.
 - **New patient:** **Patients** → search first, so you do not create a duplicate. If they already have a
-  record, register that one at your clinic.
+  record, register that one at your clinic. Open a patient → **Edit contact details** to correct mobile, email,
+  address or emergency contact.
 - **Book:** **Appointments** → Book for a patient. For someone at the desk without a booking choose **Walk-in**
   and the slot happening now; they are checked in straight away.
 - **Queue:** call the next patient; withdraw a call if they are not there. Only a doctor or admin can move

@@ -24,6 +24,13 @@
   was added
 - `create-super-admin` rejects addresses that sign-in would refuse
 
+## Added after the release candidate
+- Edit a clinic: details, address, opening hours, booking rules, deactivate and reactivate
+- Bills print the clinic address in postal order
+- Front desk can edit a patient's mobile, email, address and emergency contact
+- Front desk can verify a patient's email with an emailed code; without a text-message service, verifying a
+  mobile is now refused outside development instead of claiming a code was sent
+
 ## Upgrading
 First production release; no earlier installation to upgrade. See [deployment.md](../deployment.md).
 Limits are in [known-issues.md](known-issues.md).

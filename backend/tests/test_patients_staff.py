@@ -235,3 +235,17 @@ def test_shared_identity_across_tenants_keeps_registrations_separate(client, sta
     rb = client.get(f"{API}/clinics/{b['clinic']['id']}/patients/{prof['id']}", headers=b["admin"]).json()
     assert ra["patient_number"] == rb["patient_number"]  # one global identity
     assert ra["clinic_patient_number"] == "A1-000001" and rb["clinic_patient_number"] == "B1-000001"
+
+
+def test_staff_can_set_and_then_remove_contact_details(client, staffed):
+    url = f"{base(staffed)}/{create(client, staffed).json()['id']}"
+    full = {"email": "meera@pat.test", "emergency_contact": {"name": "Ravi", "mobile": "9811100000"}}
+    r = client.patch(url, headers=staffed["rec"], json=full)
+    assert r.status_code == 200, r.text
+    assert r.json()["emergency_contact"]["mobile"] == "+919811100000"
+    r = client.patch(url, headers=staffed["rec"], json={"email": None, "mobile": None})
+    assert (r.json()["email"], r.json()["mobile"], r.json()["emergency_contact"]["name"]) == (
+        None,
+        None,
+        "Ravi",
+    )

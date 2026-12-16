@@ -90,6 +90,9 @@ class ClinicBase(BaseModel):
             for p in periods:
                 if p.open >= p.close:
                     raise ValueError(f"{day}: open must be before close")
+            ordered = sorted(periods, key=lambda p: p.open)
+            if any(b.open < a.close for a, b in zip(ordered, ordered[1:], strict=False)):
+                raise ValueError(f"{day}: periods must not overlap")
         return v
 
 

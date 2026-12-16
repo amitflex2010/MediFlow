@@ -269,3 +269,13 @@ def test_cancelled_visits_and_foreign_patients_are_not_billed(client, two_tenant
     invoice(
         client, w, a, expect=201, headers=other_rec, consultation=None, items=[{"service_id": w["service"]}]
     )
+
+
+def test_the_clinic_address_on_a_bill_reads_in_postal_order(client, two_tenants, db):
+    w, a = clinic_world(client, two_tenants, db)
+    address = {"line1": "12 Lake Road", "city": "Pune", "state": "Maharashtra", "postal_code": "411001"}
+    r = client.patch(f"{API}/clinics/{w['c1']}", headers=w["admin"], json={"address": address})
+    assert r.status_code == 200, r.text
+    bill = invoice(client, w, a)
+    stored = db.execute(text("select snapshot from invoices where id = :i"), {"i": bill["id"]}).scalar()
+    assert stored["clinic"]["address_line"] == "12 Lake Road, Pune, Maharashtra, 411001"

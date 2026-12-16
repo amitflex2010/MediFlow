@@ -256,7 +256,12 @@ def _snapshot(db: Session, clinic: Clinic, patient: Patient) -> dict[str, Any]:
     return {
         "clinic": {
             "name": clinic.name,
-            "address_line": ", ".join(str(v) for v in address.values() if v),
+            # named order: the database does not keep the order the fields were written in
+            "address_line": ", ".join(
+                str(address[k])
+                for k in ("line1", "line2", "city", "state", "postal_code", "country")
+                if address.get(k)
+            ),
             "phone": clinic.phone,
             "email": clinic.email,
             "organisation": tenant.name if tenant else None,

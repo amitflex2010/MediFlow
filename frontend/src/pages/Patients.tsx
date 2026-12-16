@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ContactEdit } from '../components/ContactEdit'
 import { ReportUpload } from '../components/Reports'
 import { Alert, Button, FormField, Modal, Table } from '../components/ui'
-import { api, ApiError, post, patch } from '../lib/api'
+import { api, ApiError, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { ADDRESS } from '../lib/clinicForm'
+import { EMERGENCY } from '../lib/contactForm'
 import { useLoad } from '../lib/useLoad'
 
 interface Clinic { id: string; name: string }
@@ -10,7 +13,7 @@ interface Hit { id: string; patient_number: string; clinic_patient_number: strin
 interface Detail {
   id: string; patient_number: string; clinic_patient_number: string; first_name: string; last_name: string | null
   date_of_birth: string; gender: string; mobile: string | null; email: string | null
-  address: { line1?: string; city?: string }; mobile_verified: boolean; blood_group: string | null
+  address: Record<string, string | null>; emergency_contact: Record<string, string | null>; mobile_verified: boolean; blood_group: string | null
   health_profile: Record<string, unknown> | null; missing_fields?: string[]; email_verified?: boolean
 }
 interface Match { patient_id: string; patient_number: string; name_masked: string; birth_year: number; mobile_masked: string | null }
@@ -77,34 +80,25 @@ export function Patients() {
 }
 
 function DetailModal({ base, detail, canEdit, canUpload, onClose, onChange }: { base: string; detail: Detail | null; canEdit: boolean; canUpload: boolean; onClose: () => void; onChange: (d: Detail) => void }) {
-  const [city, setCity] = useState('')
-  const [err, setErr] = useState('')
   const [uploaded, setUploaded] = useState('')
-  useEffect(() => setCity(detail?.address.city ?? ''), [detail])
   useEffect(() => setUploaded(''), [detail?.id])
   if (!detail) return null
-  const save = async () => {
-    try { onChange(await patch<Detail>(`${base}/${detail.id}`, { address: { ...detail.address, city } })); setErr('') }
-    catch (x) { setErr((x as Error).message) }
-  }
   return (
     <Modal title={`${detail.first_name} ${detail.last_name ?? ''}`} open onClose={onClose}>
-      {err && <Alert kind="error">{err}</Alert>}
       <dl>
         <dt>Clinic number</dt><dd>{detail.clinic_patient_number}</dd>
         <dt>Patient ID</dt><dd>{detail.patient_number}</dd>
         <dt>Date of birth / gender</dt><dd>{detail.date_of_birth} / {detail.gender}</dd>
         <dt>Mobile</dt><dd>{detail.mobile ?? '—'} {detail.mobile ? (detail.mobile_verified ? '(verified)' : '(not verified)') : ''}</dd>
+        <dt>Email</dt><dd>{detail.email ?? '—'} {detail.email ? (detail.email_verified ? '(verified)' : '(not verified)') : ''}</dd>
+        <dt>Address</dt><dd>{ADDRESS.map(([k]) => detail.address[k]).filter(Boolean).join(', ') || '—'}</dd>
+        <dt>Emergency contact</dt><dd>{EMERGENCY.map(([k]) => detail.emergency_contact[k]).filter(Boolean).join(', ') || '—'}</dd>
         {detail.health_profile && <><dt>Blood group</dt><dd>{detail.blood_group ?? '—'}</dd></>}
       </dl>
       {detail.missing_fields && detail.missing_fields.length > 0 && <Alert kind="info">Still to collect: {detail.missing_fields.map((f) => f.replaceAll('_', ' ')).join(', ')}.</Alert>}
-      {canEdit && detail.mobile && !detail.mobile_verified && <Verify base={base} id={detail.id} onDone={onChange} />}
-      {canEdit && (
-        <div style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
-          <FormField id="d-city" label="City" value={city} onChange={(e) => setCity(e.target.value)} />
-          <div style={{ marginBottom: '1rem' }}><Button onClick={save}>Save</Button></div>
-        </div>
-      )}
+      {canEdit && detail.email && !detail.email_verified && <Verify key={`e-${detail.id}`} channel="email" base={base} id={detail.id} onDone={onChange} />}
+      {canEdit && detail.mobile && !detail.mobile_verified && <Verify key={`m-${detail.id}`} channel="mobile" base={base} id={detail.id} onDone={onChange} />}
+      {canEdit && <ContactEdit key={detail.id} path={`${base}/${detail.id}`} patient={detail} onSaved={onChange} />}
       {canUpload && (
         <section aria-label="Add a report">
           <h3>Add a lab or diagnostic report</h3>
@@ -190,26 +184,26 @@ function FindExisting({ base, open, onClose, onDone }: { base: string; open: boo
   )
 }
 
-function Verify({ base, id, onDone }: { base: string; id: string; onDone: (d: Detail) => void }) {
+function Verify({ channel, base, id, onDone }: { channel: 'email' | 'mobile'; base: string; id: string; onDone: (d: Detail) => void }) {
   const [sent, setSent] = useState(false)
   const [code, setCode] = useState('')
   const [err, setErr] = useState('')
   const [hint, setHint] = useState('')
   const send = async () => {
     setErr('')
-    try { const r = await post<{ message: string; dev_code?: string }>(`${base}/${id}/verify/request`, { channel: 'mobile' }); setSent(true); setHint(r.dev_code ? `${r.message} (development code: ${r.dev_code})` : r.message) }
+    try { const r = await post<{ message: string; dev_code?: string }>(`${base}/${id}/verify/request`, { channel }); setSent(true); setHint(channel === 'mobile' && r.dev_code ? `No text message service is set up, so nothing was sent. Development code: ${r.dev_code}` : r.message) }
     catch (x) { setErr((x as Error).message) }
   }
   const confirm = async () => {
     setErr('')
-    try { onDone(await post<Detail>(`${base}/${id}/verify/confirm`, { channel: 'mobile', code })) } catch (x) { setErr((x as Error).message) }
+    try { onDone(await post<Detail>(`${base}/${id}/verify/confirm`, { channel, code })) } catch (x) { setErr((x as Error).message) }
   }
   return (
-    <section aria-label="Verify mobile" style={{ margin: '.75rem 0' }}>
+    <section aria-label={`Verify ${channel}`} style={{ margin: '.75rem 0' }}>
       {err && <Alert kind="error">{err}</Alert>}
-      {!sent ? <Button variant="secondary" onClick={send}>Send verification code to patient</Button> : (
+      {!sent ? <Button variant="secondary" onClick={send}>{channel === 'email' ? 'Email a verification code' : 'Text a verification code'}</Button> : (
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
-          <FormField id="v-code" label="Code the patient received" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} />
+          <FormField id={`v-code-${channel}`} label="Code the patient received" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} />
           <div style={{ marginBottom: '1rem' }}><Button onClick={confirm} disabled={code.length !== 6}>Verify</Button></div>
           {hint && <small>{hint}</small>}
         </div>
