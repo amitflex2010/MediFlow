@@ -6,9 +6,12 @@ from sqlalchemy.orm import Session
 from app.api.deps import Principal, get_principal, require_perm
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.modules.ai import service
+from app.modules.ai import assistant, service
 from app.modules.ai.schemas import (
     AcceptIn,
+    AssistantIn,
+    AssistantOut,
+    AssistantStatus,
     ClinicSettingIn,
     ClinicSettingOut,
     ConsentChoice,
@@ -111,3 +114,13 @@ def accept(
 @router.post("/ai/outputs/{output_id}/reject", status_code=204)
 def reject(output_id: uuid.UUID, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     service.reject(db, p, output_id)
+
+
+@router.get("/me/patients/{patient_id}/assistant", response_model=AssistantStatus)
+def assistant_status(patient_id: uuid.UUID, p: Principal = me, db: Session = Depends(get_db)):
+    return assistant.status(db, p.user, patient_id)
+
+
+@router.post("/me/patients/{patient_id}/assistant", response_model=AssistantOut)
+def ask_assistant(patient_id: uuid.UUID, data: AssistantIn, p: Principal = me, db: Session = Depends(get_db)):
+    return assistant.ask(db, p.user, patient_id, data)

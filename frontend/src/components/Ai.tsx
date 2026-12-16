@@ -217,7 +217,7 @@ export function AiConsents({ patientId }: { patientId: string }) {
   return (
     <section aria-label="AI assistance">
       <h2>AI assistance</h2>
-      <p>If you allow it, your doctor at that clinic may use an AI service run by another company (OpenAI) to summarise your records, tidy up their notes and read values from your reports. Parts of your records, and report files with your name on them, are sent to that company. A doctor checks everything before it is used. You can say no and still get the same care, and you can change your mind at any time.</p>
+      <p>If you allow it, your doctor at that clinic may use an AI service run by another company (OpenAI) to summarise your records, tidy up their notes and read values from your reports. Parts of your records, and report files with your name on them, are sent to that company. A doctor checks everything before it is used. It also lets the assistant send a question you type to that company, only to work out its topic. You can say no and still get the same care, and you can change your mind at any time.</p>
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
       {list.data?.length === 0 && <p>None of your clinics uses AI assistance.</p>}
       <ul>{list.data?.map((c) => (

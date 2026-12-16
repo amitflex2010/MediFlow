@@ -61,6 +61,10 @@ def _enabled(db: Session, clinic_id: uuid.UUID) -> bool:
 
 
 def _consented(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID) -> bool:
+    # A parent's yes ends when the child turns 18: they can no longer see the records or take it back.
+    patient = db.get(Patient, patient_id)
+    if patient is None or not patients.records_open(patient):
+        return False
     return bool(
         db.scalar(
             select(AiConsent.granted).where(

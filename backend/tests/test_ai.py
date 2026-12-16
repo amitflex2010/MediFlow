@@ -8,13 +8,14 @@ import openai
 import pytest
 from sqlalchemy import text
 
-from app.modules.ai import providers, service
+from app.modules.ai import assistant, providers, service
 from app.modules.ai.schemas import (
     ExtractedValue,
     ExtractionAnswer,
     NoteAnswer,
     SummaryAnswer,
     SummaryPoint,
+    TopicAnswer,
 )
 from tests.conftest import register_patient
 from tests.test_appointments import API
@@ -57,6 +58,7 @@ class Fake:
                 ],
                 unreadable=[],
             ),
+            TopicAnswer: TopicAnswer(topics=["appointment"]),
         }  # fmt: skip
 
     def ask(self, instructions, text, file, shape):
@@ -356,3 +358,70 @@ def test_record_numbers_are_not_shown_in_summary_text():
     assert service._without_refs("R1: Penicillin allergy.", known) == "Penicillin allergy."
     assert service._without_refs("R1, R2: R2 has no reason.", known) == "the 2026-05-10 record has no reason."
     assert service._without_refs("Vitamin R9 study", known) == "Vitamin R9 study"
+
+
+def assist(client, w, expect=200, **body):
+    return call(client, "post", f"/me/patients/{w['profile']['id']}/assistant", w["pat"], expect, json=body)
+
+
+def test_assistant_topics_work_without_any_ai(client, two_tenants, db):
+    w, _ = in_room(client, two_tenants, db)
+    out = assist(client, w, topic="appointment")
+    assert out["for_name"].startswith(w["profile"]["first_name"])
+    assert out["replies"][0]["link"] == "/my/appointments" and len(out["replies"][0]["items"]) == 1
+    for topic in ("prescription", "report", "bill", "medical", "urgent", "other"):
+        assert assist(client, w, topic=topic)["replies"][0]["topic"] == topic
+    assert assist(client, w, 503, question="when is my visit?")["error"]["code"] == "ai_unavailable"
+    assist(client, w, 422)
+    assist(client, w, 422, question="hello", topic="bill")
+
+
+def test_typed_question_needs_consent_and_sends_no_names_or_records(client, two_tenants, db, fake):
+    w, a = in_room(client, two_tenants, db)
+    path = f"/me/patients/{w['profile']['id']}/assistant"
+    assert assist(client, w, 409, question="when is it?")["error"]["code"] == "ai_consent_missing"
+    switch(client, w)
+    consent(client, w)
+    assert call(client, "get", path, w["pat"], 200)["typed_questions"] is True
+    first = w["profile"]["first_name"]
+    fake.answers[TopicAnswer] = TopicAnswer(topics=["appointment", "medical", "urgent", "appointment"])
+    out = assist(client, w, question=f"{first} has chest pain, mail me at a@b.co")
+    assert [r["topic"] for r in out["replies"]] == ["urgent", "medical", "appointment"]
+    sent = fake.calls[-1].text
+    assert first not in sent and "a@b.co" not in sent and a["reference"] not in sent
+    assert db.execute(text("select count(*) from audit_events where action = 'ai.assistant'")).scalar() == 1
+    switch(client, w, False)
+    assert assist(client, w, 409, question="when is it?")["error"]["code"] == "ai_consent_missing"
+
+
+def test_typed_questions_are_limited_and_failures_still_count(client, two_tenants, db, fake, monkeypatch):
+    w, _ = ready(client, two_tenants, db)
+    monkeypatch.setattr(assistant, "HOURLY_LIMIT", 2)
+    fake.fail = "timeout"
+    assert assist(client, w, 502, question="where is my bill?")["error"]["code"] == "ai_failed"
+    fake.fail = None
+    assist(client, w, question="where is my bill?")
+    assert assist(client, w, 429, question="where is my bill?")["error"]["code"] == "too_many_questions"
+    assist(client, w, topic="bill")  # topics are never limited
+
+
+def test_assistant_is_only_for_your_own_profiles(client, two_tenants, db):
+    w, _ = in_room(client, two_tenants, db)
+    other, _ = register_patient(client, email="asker@example.test", phone="9000000099")
+    path = f"/me/patients/{w['profile']['id']}/assistant"
+    call(client, "post", path, other, 404, json={"topic": "bill"})
+    call(client, "get", path, other, 404)
+    call(client, "post", path, w["dhead"], 403, json={"topic": "bill"})
+
+
+def test_a_parents_consent_ends_when_the_child_turns_18(client, two_tenants, db, fake):
+    w, a = ready(client, two_tenants, db)
+    db.execute(
+        text("update patients set relationship = 'child', date_of_birth = '2000-01-01' where id = :id"),
+        {"id": w["profile"]["id"]},
+    )
+    db.commit()
+    assert summary(client, w, a, 409)["error"]["code"] == "ai_consent_missing"
+    assert assist(client, w, 409, question="where is my bill?")["error"]["code"] == "ai_consent_missing"
+    assert assist(client, w, topic="report")["replies"][0]["items"] == []
+    assert fake.calls == []

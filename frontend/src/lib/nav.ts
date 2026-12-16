@@ -32,6 +32,7 @@ export const NAV: NavItem[] = [
   { label: 'My reports', to: '/my/reports', roles: ['patient'] },
   { label: 'Record sharing', to: '/my/sharing', roles: ['patient'] },
   { label: 'My bills', to: '/my/bills', roles: ['patient'] },
+  { label: 'Assistant', to: '/my/assistant', roles: ['patient'] },
   { label: 'Notifications', to: '/my/notifications', roles: ['patient'] },
   { label: 'Users', to: '/users', roles: ['clinic_admin'] },
   { label: 'Audit log', to: '/audit', roles: ['clinic_admin', 'super_admin'] },
