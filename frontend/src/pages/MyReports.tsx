@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { ClosedNote } from '../components/ClosedNote'
 import { CATEGORIES, ReportCard, ReportUpload, Select, type Report } from '../components/Reports'
-import { Alert, FormField, Loading, Table } from '../components/ui'
+import { Card, PageHead } from '../components/portal'
+import { ProfileSelect } from '../components/ProfileSelect'
+import { Alert, EmptyState, FormField, Loading, Table } from '../components/ui'
 import { useLoad } from '../lib/useLoad'
 
 interface Profile { id: string; first_name: string; last_name: string | null; relationship: string; records_open?: boolean }
 interface Order { id: string; reference: string; status: string; clinic_name: string; doctor_name: string; tests: string[]; created_at: string }
 interface Clinic { id: string; name: string }
-
-const name = (p: Profile) => `${p.first_name} ${p.last_name ?? ''}`.trim() + (p.relationship === 'self' ? ' (me)' : ` (${p.relationship})`)
 
 /** The patient's tests and reports, per profile, and upload of reports from elsewhere. */
 export function MyReports() {
@@ -17,11 +17,11 @@ export function MyReports() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>My reports</h1>
+      <PageHead icon="file" title="My reports" lead="Test results from your clinics, and documents you upload." />
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
-          <Select id="rep-profile" label="Profile" value={pid} onChange={setPick}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</Select>
+          <ProfileSelect legend="Profile" profiles={profiles.data ?? []} value={pid} onChange={setPick} />
           {pid && (profiles.data?.find((p) => p.id === pid)?.records_open === false ? <ClosedNote /> : <ForProfile key={pid} pid={pid} />)}
         </>
       )}
@@ -40,7 +40,7 @@ function ForProfile({ pid }: { pid: string }) {
   return (
     <>
       {(orders.error || reports.error) && <Alert kind="error">{orders.error || reports.error}</Alert>}
-      <h2>Tests ordered</h2>
+      <Card title="Tests ordered" icon="flask">
       <Table rows={orders.data ?? []} rowKey={(o) => o.id} empty="No tests ordered" columns={[
         { header: 'Date', cell: (o) => new Date(o.created_at).toLocaleDateString([], { dateStyle: 'medium' }) },
         { header: 'Reference', cell: (o) => o.reference },
@@ -48,7 +48,9 @@ function ForProfile({ pid }: { pid: string }) {
         { header: 'Doctor / clinic', cell: (o) => `${o.doctor_name}, ${o.clinic_name}` },
         { header: 'Status', cell: (o) => o.status },
       ]} />
-      <h2>Upload a document</h2>
+      </Card>
+      <div style={{ height: '1rem' }} />
+      <Card title="Upload a document" icon="upload">
       {clinics?.length === 0 ? <p>Book an appointment first: reports are shared with a clinic you are registered at.</p> : (
         <ReportUpload path={`/me/patients/${pid}/reports`} idPrefix="mine" extra={{ clinic_id: clinicId, category, description }} onDone={() => { setDescription(''); reports.reload() }} choices={(
           <>
@@ -58,8 +60,9 @@ function ForProfile({ pid }: { pid: string }) {
           </>
         )} />
       )}
+      </Card>
       <h2>Reports</h2>
-      {reports.data?.length === 0 && <p>No reports yet.</p>}
+      {reports.data?.length === 0 && <EmptyState title="No reports yet" />}
       {reports.data?.map((r) => <ReportCard key={r.id} report={r} onChange={reports.reload} />)}
     </>
   )

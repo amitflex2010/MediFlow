@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { InvoiceBody } from '../components/InvoiceBody'
+import { PageHead } from '../components/portal'
 import { ProfileSelect, type Profile } from '../components/ProfileSelect'
-import { Alert, Button, Loading } from '../components/ui'
+import { Alert, Button, EmptyState, Loading } from '../components/ui'
 import { download } from '../lib/api'
 import { money, statusLabel, type Invoice } from '../lib/money'
 import { useLoad } from '../lib/useLoad'
@@ -13,8 +14,7 @@ export function MyBills() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>My bills</h1>
-      <p>Pay at the clinic. Receipts appear here once the clinic records your payment.</p>
+      <PageHead icon="bill" title="My bills" lead="Pay at the clinic. Receipts appear here once the clinic records your payment." />
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
@@ -32,14 +32,17 @@ function List({ pid }: { pid: string }) {
   const get = (path: string, name: string) => download(path, name).catch((e: Error) => setErr(e.message))
   if (list.error) return <Alert kind="error">{list.error}</Alert>
   if (!list.data) return <Loading />
-  if (list.data.length === 0) return <p>No bills yet.</p>
+  if (list.data.length === 0) return <EmptyState title="No bills yet" />
   return (
     <>
       {err && <Alert kind="error">{err}</Alert>}
       {list.data.map((i) => (
         <section key={i.id} className="card" aria-label={`Invoice ${i.number}`} style={{ marginBottom: '1rem' }}>
-          <h2>{i.number}</h2>
-          <p>{i.clinic_name} · {new Date(i.issued_at).toLocaleDateString([], { dateStyle: 'medium' })} · <strong>{statusLabel(i.status)}</strong>{Number(i.balance) > 0 && <> · {money(i.balance)} to pay</>}</p>
+          <header className="card-head">
+            <h2>{i.number}</h2>
+            <span className={`pill ${Number(i.balance) > 0 ? 'warn' : i.status === 'paid' ? 'good' : ''}`}>{statusLabel(i.status)}</span>
+          </header>
+          <p>{i.clinic_name} · {new Date(i.issued_at).toLocaleDateString([], { dateStyle: 'medium' })}{Number(i.balance) > 0 && <> · <strong>{money(i.balance)} to pay</strong></>}</p>
           <details>
             <summary>Details</summary>
             <InvoiceBody invoice={i} />

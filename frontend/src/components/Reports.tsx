@@ -100,7 +100,7 @@ export function ReportCard({ report: r, doctor, followUp, onChange }: { report: 
   const [marking, setMarking] = useState(false)
   const run = async (fn: () => Promise<unknown>) => { setErr(''); try { await fn(); onChange(); return true } catch (e) { setErr((e as Error).message); return false } }
   return (
-    <article aria-label={`Report ${r.title}`} style={{ border: '1px solid #ccc', borderRadius: 6, padding: '0 1rem', marginBottom: '1rem' }}>
+    <article className="card" aria-label={`Report ${r.title}`} style={{ marginBottom: '1rem' }}>
       <h3>{r.title} <small>({r.report_date})</small></h3>
       <p>
         {SOURCE[r.source]}{r.lab_name ? ` · ${r.lab_name}` : ''} · {r.clinic_name}{r.order_reference ? ` · order ${r.order_reference}` : ''}{r.uploaded_by_name ? ` · uploaded by ${r.uploaded_by_name}` : ''}
