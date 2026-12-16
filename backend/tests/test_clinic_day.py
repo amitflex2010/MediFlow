@@ -8,8 +8,6 @@ between clinics, concurrency and backups are covered elsewhere (see docs/release
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-import pytest
-
 from app.modules.notifications.delivery import tick
 from tests.conftest import (
     make_clinic,
@@ -29,8 +27,6 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def test_a_clinic_day_from_setup_to_closing_the_bill(client, platform, db, fake):  # noqa: F811
     now = datetime.now(IST)
-    if now.hour >= 22:
-        pytest.skip("too close to midnight for a same-day walk-in and booking")
 
     # --- the organisation and its clinic are set up ---
     _, admin = make_tenant(client, platform, "sunrise")

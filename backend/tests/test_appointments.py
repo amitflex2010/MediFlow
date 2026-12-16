@@ -471,8 +471,6 @@ def test_walk_in_is_checked_in_on_the_current_slot(client, two_tenants):
     w = world(client, two_tenants, hours=False)
     ist = ZoneInfo("Asia/Kolkata")
     now_local = datetime.now(ist)
-    if now_local.hour == 23 and now_local.minute >= 30:
-        pytest.skip("no slot left today")
     day = now_local.weekday()
     mine = sched(w["c1"], day=day, start="00:00", end="23:30", effective_from=str(now_local.date()))
     assert (
