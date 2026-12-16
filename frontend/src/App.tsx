@@ -11,6 +11,11 @@ import { MyReports } from './pages/MyReports'
 import { ReportInbox } from './pages/ReportInbox'
 import { MyTimeline, PatientTimeline } from './pages/Timeline'
 import { HealthTrends } from './pages/HealthTrends'
+import { Billing } from './pages/Billing'
+import { BillingSetup } from './pages/BillingSetup'
+import { InvoiceView } from './pages/InvoiceView'
+import { MyBills } from './pages/MyBills'
+import { NewInvoice } from './pages/NewInvoice'
 import { Medicines } from './pages/Medicines'
 import { MyPrescriptions } from './pages/MyPrescriptions'
 import { Prescription } from './pages/Prescription'
@@ -73,6 +78,11 @@ export default function App() {
             <Route path="/lab-tests" element={<Guard roles={['clinic_admin', 'super_admin']}><LabTests /></Guard>} />
             <Route path="/workspace/:id/timeline" element={<Guard roles={['doctor']}><PatientTimeline /></Guard>} />
             <Route path="/my/timeline" element={<Guard roles={['patient']}><MyTimeline /></Guard>} />
+            <Route path="/billing" element={<Guard roles={['clinic_admin', 'receptionist']}><Billing /></Guard>} />
+            <Route path="/billing/new" element={<Guard roles={['clinic_admin', 'receptionist']}><NewInvoice /></Guard>} />
+            <Route path="/billing/setup" element={<Guard roles={['clinic_admin']}><BillingSetup /></Guard>} />
+            <Route path="/billing/invoices/:id" element={<Guard roles={['clinic_admin', 'receptionist']}><InvoiceView /></Guard>} />
+            <Route path="/my/bills" element={<Guard roles={['patient']}><MyBills /></Guard>} />
             <Route path="/my/health" element={<Guard roles={['patient']}><HealthTrends /></Guard>} />
             <Route path="/medicines" element={<Guard roles={['clinic_admin', 'super_admin']}><Medicines /></Guard>} />
             <Route path="/my/prescriptions" element={<Guard roles={['patient']}><MyPrescriptions /></Guard>} />

@@ -91,6 +91,7 @@ export function Appointments() {
           { header: 'Clinic', cell: (a) => a.clinic_name },
           { header: 'Status', cell: (a) => <>{human(a.status)}{a.needs_attention && <strong title="Doctor's hours changed"> ⚠ needs attention</strong>}</> },
           { header: 'Ref', cell: (a) => a.reference },
+          ...(can('billing:manage') ? [{ header: 'Bill', cell: (a: Appt) => (['cancelled', 'no_show', 'requested'].includes(a.status) ? '—' : <Link to={`/billing/new?appointment=${a.id}&clinic=${a.clinic_id}`}>Invoice</Link>) }] : []),
           { header: 'Actions', cell: (a) => a.actions.filter((x) => !QUEUE_ACTIONS.includes(x)).map((x) => <Button key={x} variant="secondary" onClick={() => run(a, x)}>{x === 'confirmed' && ['checked_in', 'waiting'].includes(a.status) ? 'Undo check-in' : LABEL[x] ?? x}</Button>) },
         ]} />
       )}
