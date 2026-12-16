@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.appointments.models import Appointment
+from app.modules.billing.models import Invoice
+from app.modules.billing.service import balance_of
 from app.modules.doctors.models import DoctorProfile
 from app.modules.identity.models import User
 from app.modules.labs.models import LabOrder, Report
@@ -60,6 +62,11 @@ def _actions(db: Session, patient: Patient, upcoming: list[DashboardAppointment]
         if a.status == "requested":
             text = f"{a.clinic_name} has not yet confirmed appointment {a.reference}"
             out.append(PendingAction(text=text, link="/my/appointments"))
+    bills = select(Invoice).where(Invoice.patient_id == patient.id, Invoice.cancelled_at.is_(None))
+    for i in db.scalars(bills.order_by(Invoice.issued_at)):
+        if balance_of(i) > 0:
+            text = f"Bill {i.number}: ₹{balance_of(i):,.2f} to pay"
+            out.append(PendingAction(text=text, link="/my/bills"))
     if patients.records_open(patient):
         for o in db.scalars(
             select(LabOrder).where(LabOrder.patient_id == patient.id, LabOrder.status == "requested")

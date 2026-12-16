@@ -2,6 +2,14 @@
 
 from app.modules.appointments.models import Appointment, AppointmentNote, AppointmentStatusHistory  # noqa: F401,E402
 from app.modules.audit.models import AuditEvent  # noqa: F401
+from app.modules.billing.models import (  # noqa: F401,E402
+    BillingCounter,
+    BillingService,
+    Invoice,
+    InvoiceLine,
+    Payment,
+    Refund,
+)
 from app.modules.consultations.models import (  # noqa: F401,E402
     ClinicalItem,
     Consultation,

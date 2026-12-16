@@ -41,6 +41,8 @@ class Perm(StrEnum):
     QUEUE_PRIORITY = "queue:priority"  # move a patient ahead in the queue (reason required, audited)
     APPOINTMENT_SELF = "appointment:self"  # a patient books and manages appointments for own profiles
     PATIENT_SELF = "patient:self"  # manage own and dependents' profiles
+    BILLING_MANAGE = "billing:manage"  # invoices, payments, refund requests at the user's clinics
+    BILLING_ADMIN = "billing:admin"  # price list, discounts, cancellations, refund approval
 
 
 PERMISSION_CATALOGUE: dict[Perm, str] = {
@@ -73,6 +75,8 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.QUEUE_PRIORITY: "Mark a patient as priority in the waiting queue",
     Perm.APPOINTMENT_SELF: "Book and manage appointments for own and family profiles",
     Perm.PATIENT_SELF: "Manage own profile, family members and clinic registrations",
+    Perm.BILLING_MANAGE: "Raise invoices, record payments and request refunds",
+    Perm.BILLING_ADMIN: "Maintain the price list, give discounts, cancel invoices and approve refunds",
 }
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
@@ -105,6 +109,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.APPOINTMENT_READ,
             Perm.APPOINTMENT_MANAGE,
             Perm.QUEUE_PRIORITY,
+            Perm.BILLING_MANAGE,
+            Perm.BILLING_ADMIN,
         }
     ),
     Role.DOCTOR: frozenset(
@@ -136,6 +142,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.BOOKING_RESERVE,
             Perm.APPOINTMENT_READ,
             Perm.APPOINTMENT_MANAGE,
+            Perm.BILLING_MANAGE,
         }
     ),
     Role.PATIENT: frozenset({Perm.PATIENT_SELF, Perm.APPOINTMENT_SELF}),
