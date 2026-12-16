@@ -74,7 +74,7 @@ export function Consultation() {
   const set = (k: keyof Form, v: string) => { setForm({ ...form, [k]: v }); setDirty(true) }
   return (
     <>
-      <p><Link to="/workspace">← My day</Link> · <Link to={`/workspace/${id}`}>Patient chart</Link> · <Link to={`/workspace/${id}/prescription`}>Prescription</Link> · <Link to={`/workspace/${id}/labs`}>Tests and reports</Link></p>
+      <p><Link to="/workspace">← My day</Link> · <Link to={`/workspace/${id}`}>Patient chart</Link> · <Link to={`/workspace/${id}/prescription`}>Prescription</Link> · <Link to={`/workspace/${id}/labs`}>Tests and reports</Link> · <Link to={`/workspace/${id}/trends`}>Trends</Link></p>
       <h1>Consultation — {c.patient_name}</h1>
       <p>{c.appointment_reference} · {c.clinic_name} · {c.doctor_name} · status: <strong>{c.status.replace('_', ' ')}</strong>{c.finalized_at ? ` (${stamp(c.finalized_at)})` : ''}</p>
       {msg && <Alert kind="success">{msg}</Alert>}

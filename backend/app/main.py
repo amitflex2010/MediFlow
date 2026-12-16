@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
+    analytics,
     appointments,
     auth,
     billing,
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
         labs.router,
         billing.router,
         notifications.router,
+        analytics.router,
     ):
         app.include_router(r, prefix="/api/v1")
     return app
