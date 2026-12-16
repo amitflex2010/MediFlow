@@ -158,6 +158,7 @@ def availability(
         timezone=tz,
         consultation_type=consultation_type,
         slots=slots,
+        has_working_hours=service.has_working_hours(db, doctor.id, clinic_id),
     )
 
 

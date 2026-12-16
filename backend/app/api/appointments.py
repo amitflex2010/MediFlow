@@ -27,6 +27,7 @@ from app.modules.appointments.schemas import (
     Status,
     StatusIn,
 )
+from app.modules.scheduling import service as scheduling
 from app.modules.scheduling.schemas import AvailabilityOut
 
 router = APIRouter(tags=["appointments"])
@@ -78,6 +79,7 @@ def discover_availability(
         timezone=tz,
         consultation_type=consultation_type,
         slots=slots,
+        has_working_hours=scheduling.has_working_hours(db, doctor.id, clinic_id),
     )
 
 

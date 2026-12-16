@@ -28,6 +28,7 @@
 - Edit a clinic: details, address, opening hours, booking rules, deactivate and reactivate
 - Bills print the clinic address in postal order
 - Front desk can edit a patient's mobile, email, address and emergency contact
+- The booking screen says when a doctor has no working hours, instead of asking to try another date
 - Front desk can verify a patient's email with an emailed code; without a text-message service, verifying a
   mobile is now refused outside development instead of claiming a code was sent
 

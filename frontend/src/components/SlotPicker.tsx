@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { FormField, Loading } from './ui'
+import { emptyReason } from '../lib/slots'
 import { useLoad } from '../lib/useLoad'
 
 export interface Slot { start_at: string; local_date: string; local_start: string; local_end: string }
-interface Availability { timezone: string; slots: Slot[] }
+interface Availability { timezone: string; slots: Slot[]; has_working_hours: boolean }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -24,7 +25,7 @@ export function SlotPicker({ doctorId, clinicId, ctype, discover, picked, onPick
       <FormField id="slot-date" label="Show slots from" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       {loading && <Loading />}
       {error && <p role="alert">{error}</p>}
-      {!loading && data && byDay.size === 0 && <p>No open slots for these 3 days. Try another date.</p>}
+      {!loading && data && byDay.size === 0 && <p role="status">{emptyReason(data.has_working_hours, discover)}</p>}
       {[...byDay].map(([day, slots]) => (
         <div key={day} style={{ marginBottom: '.75rem' }}>
           <strong>{new Date(day + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</strong>
