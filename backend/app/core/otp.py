@@ -1,7 +1,11 @@
-"""One-time-code delivery. Real SMS/email providers plug in here (Sprint 15)."""
+"""One-time-code delivery. Email goes over SMTP when configured; there is no SMS provider yet."""
 
 import logging
+import uuid
 from typing import Protocol
+
+from app.core.config import get_settings
+from app.core.errors import AppError
 
 log = logging.getLogger(__name__)
 
@@ -10,14 +14,30 @@ class OtpSender(Protocol):
     def send(self, channel: str, destination: str, code: str) -> None: ...
 
 
-class LogOtpSender:
-    """Development sender: nothing is delivered; the code is exposed by the API in development."""
+class DefaultOtpSender:
+    """Emails the code when SMTP is configured. Otherwise nothing is delivered and only development
+    exposes the code."""
 
     def send(self, channel: str, destination: str, code: str) -> None:
-        log.info("otp issued for %s via %s (delivery provider not configured)", destination, channel)
+        if channel != "email" or not get_settings().smtp_host:
+            log.info("otp issued via %s (delivery provider not configured)", channel)
+            return
+        from app.modules.notifications.delivery import SmtpTransport  # it imports the models
+
+        try:
+            SmtpTransport().send(
+                destination,
+                "MediFlow",
+                "Your verification code",
+                f"Your MediFlow verification code is {code}. Do not share it.",
+                str(uuid.uuid4()),
+            )
+        except Exception as e:
+            log.warning("otp email failed: %s", type(e).__name__)
+            raise AppError(502, "delivery_failed", "The code could not be sent. Try again shortly") from e
 
 
-_sender: OtpSender = LogOtpSender()
+_sender: OtpSender = DefaultOtpSender()
 
 
 def get_sender() -> OtpSender:

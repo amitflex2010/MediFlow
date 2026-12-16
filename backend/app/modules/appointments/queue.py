@@ -24,6 +24,7 @@ from app.modules.appointments.schemas import (
 )
 from app.modules.audit import service as audit
 from app.modules.identity.models import User
+from app.modules.notifications import service as notify
 from app.modules.tenants.models import Clinic
 
 QUEUED = ("checked_in", "waiting")
@@ -139,6 +140,7 @@ def queue_action(
         if a.called_at is None:
             a.called_at = now
             _history(db, a, p, "queue", reason, "called")
+            notify.emit_visit(db, "called", a)
     elif action == "uncall":
         if a.called_at is not None:
             a.called_at = None
@@ -197,6 +199,7 @@ def call_next(
     if called is None:
         target.called_at = datetime.now(UTC)
         _history(db, target, p, "queue", None, "called")
+        notify.emit_visit(db, "called", target)
     db.commit()
     return appts.get(db, p, target.id)
 

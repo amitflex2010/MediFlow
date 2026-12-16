@@ -29,6 +29,7 @@ from app.modules.audit import service as audit
 from app.modules.consultations.models import Consultation
 from app.modules.doctors.models import DoctorClinic, DoctorProfile, DoctorSpecialization, Specialization
 from app.modules.identity.models import User
+from app.modules.notifications import service as notify
 from app.modules.patients import service as patients
 from app.modules.patients.models import ClinicRegistration, Patient
 from app.modules.scheduling import service as scheduling
@@ -480,6 +481,8 @@ def book(db: Session, p: Principal, data: BookIn) -> AppointmentDetail:
     if walk_in:
         enter_queue(db, appt, clinic, now)
     row.appointment_id = appt.id
+    if not walk_in:
+        notify.emit_visit(db, "booking_requested" if status == "requested" else "booking_confirmed", appt)
     _history(db, appt, p.user.id, status, None, event="created", detail=f"source={source}")
     audit.record(
         db,
@@ -536,6 +539,7 @@ def cancel(db: Session, p: Principal, appointment_id: uuid.UUID, reason: str) ->
     a.status, a.cancelled_reason, a.cancelled_by, a.cancelled_at = "cancelled", reason, p.user.id, _now()
     _release_slot(db, a)
     _history(db, a, p.user.id, "cancelled", old, reason=reason)
+    notify.emit_visit(db, "cancelled", a)
     audit.record(
         db,
         action="appointment.cancel",
@@ -625,6 +629,12 @@ def change_status(
     if target == "no_show":
         _release_slot(db, a)
     _history(db, a, p.user.id, target, old, reason=reason)
+    if target == "confirmed" and old == "requested":
+        notify.emit_visit(db, "booking_confirmed", a)
+    elif target == "checked_in":
+        notify.emit_visit(db, "checked_in", a)
+    elif target == "no_show" and notify.no_show_enabled(clinic):
+        notify.emit_visit(db, "no_show", a)
     audit.record(
         db,
         action="appointment.status",
@@ -699,6 +709,7 @@ def reschedule(db: Session, p: Principal, appointment_id: uuid.UUID, data: Resch
         reason=data.reason,
         detail=f"{old_start.isoformat()} -> {a.start_at.isoformat()}",
     )
+    notify.emit_visit(db, "rescheduled", a, key=f"{a.id}:{a.reschedule_count}")
     audit.record(
         db,
         action="appointment.reschedule",

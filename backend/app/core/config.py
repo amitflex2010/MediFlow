@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 5 * 1024 * 1024
     cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
+    app_url: str = "http://localhost:5173"  # linked from emails
+    smtp_host: str = ""  # empty: email is not configured
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+    smtp_from: str = "no-reply@mediflow.test"
 
     @model_validator(mode="after")
     def _require_real_secret_outside_dev(self) -> "Settings":
