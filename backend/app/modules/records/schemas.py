@@ -200,6 +200,7 @@ class TrendPoint(BaseModel):
     source: str
     ref_low: float | None = None  # as printed on the report
     ref_high: float | None = None
+    flags: list[str] = []  # doctors only: outside a limit the clinic set
 
 
 class TrendSeries(BaseModel):

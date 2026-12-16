@@ -46,6 +46,8 @@ class Perm(StrEnum):
 
     NOTIFY_MANAGE = "notification:manage"  # templates, announcements, delivery log
 
+    ANALYTICS_CLINIC = "analytics:clinic"  # clinic figures, money and health limits
+
 
 PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.TENANT_MANAGE: "Create and manage tenants (platform level)",
@@ -80,6 +82,7 @@ PERMISSION_CATALOGUE: dict[Perm, str] = {
     Perm.BILLING_MANAGE: "Raise invoices, record payments and request refunds",
     Perm.BILLING_ADMIN: "Maintain the price list, give discounts, cancel invoices and approve refunds",
     Perm.NOTIFY_MANAGE: "Edit message templates, send announcements and see delivery",
+    Perm.ANALYTICS_CLINIC: "See clinic reports and set the limits that flag readings",
 }
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
@@ -115,6 +118,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Perm]] = {
             Perm.BILLING_MANAGE,
             Perm.BILLING_ADMIN,
             Perm.NOTIFY_MANAGE,
+            Perm.ANALYTICS_CLINIC,
         }
     ),
     Role.DOCTOR: frozenset(

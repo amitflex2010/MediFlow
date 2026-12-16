@@ -563,6 +563,11 @@ def _audit_read(db: Session, p: Principal, a: Appointment, what: str, rows: list
     db.commit()
 
 
+def treating_appointment(db: Session, p: Principal, appointment_id: uuid.UUID) -> Appointment:
+    """The visit, if this doctor may read its patient's records."""
+    return _appointment(db, p, _doctor(db, p, write=False), appointment_id)
+
+
 def list_vitals(db: Session, p: Principal, appointment_id: uuid.UUID) -> list[VitalsOut]:
     doctor = _doctor(db, p, write=False)
     a = _appointment(db, p, doctor, appointment_id)

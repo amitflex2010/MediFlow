@@ -36,7 +36,7 @@ export function Chart() {
   }
   return (
     <>
-      <p><Link to="/workspace">← My day</Link>{a && <> · <Link to={`/workspace/${a.id}/timeline`}>Timeline</Link></>}</p>
+      <p><Link to="/workspace">← My day</Link>{a && <> · <Link to={`/workspace/${a.id}/timeline`}>Timeline</Link> · <Link to={`/workspace/${a.id}/trends`}>Trends</Link></>}</p>
       <h1>{d.patient.name}</h1>
       <p>{d.patient.age} y · {d.patient.gender}{d.patient.blood_group ? ` · ${d.patient.blood_group}` : ''} · Patient no. {d.patient.clinic_patient_number} ({d.patient.patient_number}) · {d.patient.mobile ?? 'no mobile'}{d.patient.mobile && !d.patient.mobile_verified ? ' (not verified)' : ''}</p>
       {msg && <Alert kind="success">{msg}</Alert>}

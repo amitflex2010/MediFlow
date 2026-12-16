@@ -1,6 +1,7 @@
 """Dated readings for the patient's health charts. Values are shown as recorded and never interpreted."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,7 @@ from app.modules.consultations.models import Vitals
 from app.modules.identity.models import User
 from app.modules.labs.models import Report, ReportResult
 from app.modules.patients import service as patients
+from app.modules.records import service as records
 from app.modules.records.schemas import TrendPoint, TrendSeries
 from app.modules.tenants.models import Clinic
 
@@ -34,13 +36,17 @@ LAB_SERIES = (
 )
 
 
-def _vital_points(db: Session, patient_id: uuid.UUID) -> dict[str, list[TrendPoint]]:
+def _vital_points(
+    db: Session, patient_id: uuid.UUID, only_clinic: uuid.UUID | None = None
+) -> dict[str, list[TrendPoint]]:
     out: dict[str, list[TrendPoint]] = {k: [] for k, _, _ in VITAL_SERIES}
     rows = db.execute(
         select(Vitals, Clinic.name)
         .join(Clinic, Clinic.id == Vitals.clinic_id)
         .where(Vitals.patient_id == patient_id)
     )
+    if only_clinic:
+        rows = [(v, name) for v, name in rows if v.clinic_id == only_clinic]  # type: ignore[assignment]
     for v, clinic in rows:
         source = f"{clinic} ({v.source})"
         if v.bp_systolic is not None and v.bp_diastolic is not None:
@@ -53,7 +59,9 @@ def _vital_points(db: Session, patient_id: uuid.UUID) -> dict[str, list[TrendPoi
     return out
 
 
-def _lab_points(db: Session, patient_id: uuid.UUID) -> dict[tuple[str, str], list[TrendPoint]]:
+def _lab_points(
+    db: Session, patient_id: uuid.UUID, visible: Callable[[Report], bool] = lambda r: True
+) -> dict[tuple[str, str], list[TrendPoint]]:
     """Keyed by (series, unit): readings in different units are never joined."""
     names = {alias: key for key, _, aliases in LAB_SERIES for alias in aliases}
     rows = db.execute(
@@ -72,7 +80,7 @@ def _lab_points(db: Session, patient_id: uuid.UUID) -> dict[tuple[str, str], lis
     out: dict[tuple[str, str], list[TrendPoint]] = {}
     for x, r, clinic in rows:
         key = names.get(" ".join(x.name.lower().split()))
-        if key is None or x.value_number is None:
+        if key is None or x.value_number is None or not visible(r):
             continue
         out.setdefault((key, (x.unit or "").strip()), []).append(
             TrendPoint(
@@ -101,8 +109,25 @@ def for_patient(
         ]
         return sorted(kept, key=lambda p: p.at)
 
-    vitals = _vital_points(db, patient.id)
-    labs = _lab_points(db, patient.id)
+    return _series(_vital_points(db, patient.id), _lab_points(db, patient.id), within)
+
+
+def for_clinic(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID) -> list[TrendSeries]:
+    """What a doctor at this clinic may see. The caller checks the doctor is treating the patient."""
+    shared = records.shared_types(db, patient_id, clinic_id)
+
+    def visible(r: Report) -> bool:
+        return r.clinic_id == clinic_id or ("documents" if r.source == "patient" else "reports") in shared
+
+    vitals = _vital_points(db, patient_id, None if "vitals" in shared else clinic_id)
+    return _series(vitals, _lab_points(db, patient_id, visible), lambda x: sorted(x, key=lambda p: p.at))
+
+
+def _series(
+    vitals: dict[str, list[TrendPoint]],
+    labs: dict[tuple[str, str], list[TrendPoint]],
+    within: Callable[[list[TrendPoint]], list[TrendPoint]],
+) -> list[TrendSeries]:
     series = [TrendSeries(key=k, label=t, unit=u, points=within(vitals[k])) for k, t, u in VITAL_SERIES]
     for key, label, _ in LAB_SERIES:
         units = sorted(u for k, u in labs if k == key)
