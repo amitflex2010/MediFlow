@@ -9,6 +9,7 @@ import { toContactForm, toContactPatch } from './lib/contactForm'
 import { emptyReason } from './lib/slots'
 import { addMonths, ageOn, monthGrid } from './lib/dates'
 import { buttonIcon } from './lib/buttonIcon'
+import { seriesFrom } from './lib/chartData'
 import { hoursProblem, nextPeriod, toForm, toPatch, type Clinic } from './lib/clinicForm'
 import { navFor, primaryRole } from './lib/nav'
 
@@ -82,6 +83,17 @@ describe('calendar dates', () => {
     expect(new Date(`${monthGrid('2027-01-15')[0]}T00:00:00Z`).getUTCDay()).toBe(1) // a Monday
     expect(ageOn('2009-03-10', '2027-03-09')).toBe(17)
     expect(ageOn('2009-03-10', '2027-03-10')).toBe(18)
+  })
+})
+
+describe('analytics charts', () => {
+  it('splits a table into stacked parts that add up to the total', () => {
+    const columns = ['Day', 'Appointments', 'Completed', 'Cancelled', 'No-show']
+    const rows = [['2027-01-01', 5, 2, 1, 1], ['2027-01-02', 0, 0, 0, 0]]
+    const parts = seriesFrom(columns, rows, 1)
+    expect(parts.map((s) => [s.name, s.values])).toEqual([['Completed', [2, 0]], ['Open', [1, 0]], ['Cancelled', [1, 0]], ['No-show', [1, 0]]])
+    // a money table has no statuses: one series, negatives kept
+    expect(seriesFrom(['Day', 'Net ₹', 'Received ₹'], [['2027-01-01', -50, 0]], 1).map((s) => [s.name, s.values])).toEqual([['Net ₹', [-50]]])
   })
 })
 
