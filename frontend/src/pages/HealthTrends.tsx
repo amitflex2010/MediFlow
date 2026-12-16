@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { ClosedNote } from '../components/ClosedNote'
 import { PageHead } from '../components/portal'
 import { ProfileSelect, type Profile } from '../components/ProfileSelect'
-import { TrendChart, type Series } from '../components/TrendChart'
-import { Alert, FormField, Loading } from '../components/ui'
+import { TrendGrid, type Series } from '../components/TrendChart'
+import { Alert, EmptyState, FormField, Loading } from '../components/ui'
 import { useLoad } from '../lib/useLoad'
 
 /** Recorded readings over time. Values are shown as recorded; the page does not interpret them. */
@@ -36,5 +36,6 @@ function Charts({ path }: { path: string }) {
   const list = useLoad<Series[]>(path)
   if (list.error) return <Alert kind="error">{list.error}</Alert>
   if (!list.data) return <Loading />
-  return <div className="cards">{list.data.map((s) => <TrendChart key={`${s.key}-${s.unit}`} series={s} />)}</div>
+  if (list.data.every((s) => s.points.length === 0)) return <EmptyState title="No readings yet" hint="Readings appear here after a clinic records them or a report with values is added." />
+  return <TrendGrid series={list.data} />
 }

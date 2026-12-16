@@ -258,6 +258,27 @@ fieldset.choice { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; backgro
 
 .person { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; margin-bottom: 1rem; }
 .person h2 { margin: 0; font-size: 1.4rem; }
+.trend { display: flex; flex-direction: column; gap: .75rem; }
+.trend .card-head { margin: 0; justify-content: flex-start; }
+.trend .card-head h2 { margin: 0; flex: 1; }
+.trend p, .trend dl, .trend dd { margin: 0; }
+.trend small { color: var(--c-muted); }
+.trend-source { display: block; margin-top: .25rem; }
+.trend > svg { width: 100%; height: auto; display: block; }
+.trend-value { display: flex; align-items: baseline; gap: .4rem; }
+.trend-value strong { font-size: 2.25rem; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.trend-value span { color: var(--c-muted); font-weight: 600; }
+.trend-change { display: inline-block; padding: .05rem .6rem; margin-right: .6rem !important; border-radius: 999px; background: var(--c-sunken); border: 1px solid var(--c-border); font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trend-flag { margin-top: .5rem !important; padding: .4rem .65rem; border-radius: var(--radius-control, 9px); background: var(--c-warn-bg); color: var(--c-warn); font-size: .875rem; }
+.trend-legend { display: flex; gap: 1rem; font-size: .8rem; font-weight: 600; }
+.trend-legend i { display: inline-block; width: .9rem; height: .25rem; border-radius: 2px; margin-right: .35rem; vertical-align: middle; }
+.trend-single { padding: 1rem; border: 1px dashed var(--c-border-strong); border-radius: 10px; color: var(--c-muted); font-size: .9rem; text-align: center; }
+.trend-range { display: flex; flex-wrap: wrap; gap: .5rem 2rem; padding-top: .75rem; border-top: 1px solid var(--c-border); }
+.trend-range dt { font-size: .8rem; color: var(--c-muted); }
+.trend-range dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.trend details { margin-top: auto; }
+.trend-missing { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px dashed var(--c-border-strong); border-radius: var(--radius); color: var(--c-muted); }
+.trend-missing .chips { margin: .6rem 0 0; }
 .facts { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: .75rem 0 0; }
 .facts div { min-width: 6rem; }
 .facts dt { font-size: .8rem; }
