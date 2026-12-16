@@ -1,6 +1,7 @@
 import { Children, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { buttonIcon } from '../lib/buttonIcon'
 import { EmptyArt } from './art'
+import { DateInput } from './DateInput'
 import { Icon, type IconName } from './icons'
 import s from './ui.module.css'
 
@@ -16,7 +17,9 @@ export function FormField({ label, id, error, ...p }: InputHTMLAttributes<HTMLIn
   return (
     <div className={s.field}>
       <label htmlFor={id}>{label}</label>
-      <input id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...p} />
+      {p.type === 'date'
+        ? <DateInput id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...p} />
+        : <input id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} {...p} />}
       {error && <span id={`${id}-err`} className={s.error} role="alert">{error}</span>}
     </div>
   )

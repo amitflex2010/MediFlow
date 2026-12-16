@@ -27,6 +27,7 @@ const PATHS = {
   save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   left: 'M15 6l-6 6 6 6',
+  down: 'M6 9l6 6 6-6',
   right: 'M9 6l6 6-6 6',
   signin: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4',
   signout: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4',

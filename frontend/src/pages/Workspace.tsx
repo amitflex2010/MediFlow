@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { DateInput } from '../components/DateInput'
 import { Alert, Button, Loading, Table } from '../components/ui'
 import { ReasonDialog } from '../components/ReasonDialog'
 import { post } from '../lib/api'
@@ -63,7 +64,7 @@ export function Workspace() {
           <select id="f-clinic" value={clinic} onChange={(e) => setClinic(e.target.value)}>
             <option value="">All my clinics</option>{clinics.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></div>
-        <div><label htmlFor="f-day">Date</label><br /><input id="f-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} /></div>
+        <div><label htmlFor="f-day">Date</label><br /><DateInput id="f-day" value={day} onChange={(e) => setDay(e.target.value)} /></div>
         <div><label htmlFor="f-status">Status</label><br />
           <select id="f-status" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">Any</option>{STATUSES.map((s) => <option key={s} value={s}>{human(s)}</option>)}

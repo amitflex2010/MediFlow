@@ -2,10 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { Guard } from './App'
+import { DateInput } from './components/DateInput'
 import { Alert, Table } from './components/ui'
 import * as auth from './lib/auth'
 import { toContactForm, toContactPatch } from './lib/contactForm'
 import { emptyReason } from './lib/slots'
+import { addMonths, ageOn, monthGrid } from './lib/dates'
 import { buttonIcon } from './lib/buttonIcon'
 import { hoursProblem, nextPeriod, toForm, toPatch, type Clinic } from './lib/clinicForm'
 import { navFor, primaryRole } from './lib/nav'
@@ -67,6 +69,19 @@ describe('empty slot list', () => {
     expect(emptyReason(true, false)).toContain('Try another date')
     expect(emptyReason(false, false)).toContain('no working hours')
     expect(emptyReason(false, true)).toContain('contact the clinic')
+  })
+})
+
+describe('calendar dates', () => {
+  it('cannot change a read-only date', () => {
+    render(<DateInput aria-label="Follow-up" readOnly value="2027-01-10" onChange={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Open calendar' })).toBeDisabled()
+  })
+  it('never slips a day', () => {
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28')
+    expect(new Date(`${monthGrid('2027-01-15')[0]}T00:00:00Z`).getUTCDay()).toBe(1) // a Monday
+    expect(ageOn('2009-03-10', '2027-03-09')).toBe(17)
+    expect(ageOn('2009-03-10', '2027-03-10')).toBe(18)
   })
 })
 

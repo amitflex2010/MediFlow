@@ -5,7 +5,7 @@ import { EMERGENCY, toContactForm, toContactPatch, type Contact } from '../lib/c
 import { Alert, Button, FormField } from './ui'
 
 /** The server names the field it refused; say that rather than "Invalid request". */
-function reason(x: unknown) {
+export function reason(x: unknown) {
   const details = x instanceof ApiError && Array.isArray(x.details) ? (x.details as { field: string; message: string }[]) : []
   if (!details.length) return (x as Error).message
   return details.map((d) => `${d.field.replace('body.', '').replaceAll('_', ' ').replaceAll('.', ' ')}: ${d.message.replace('Value error, ', '')}`).join('; ')

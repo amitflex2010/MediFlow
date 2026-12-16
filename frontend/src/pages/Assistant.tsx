@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PageHead } from '../components/portal'
+import { ProfileSelect } from '../components/ProfileSelect'
 import { Alert, Button, Loading } from '../components/ui'
 import { post } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
@@ -16,15 +18,12 @@ export function Assistant() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>Assistant</h1>
+      <PageHead icon="spark" title="Assistant" lead="Quick answers from your own MediFlow records." />
       <Alert kind="info">In an emergency, call your local emergency number (112 in India) or go to the nearest hospital. This assistant cannot give medical advice.</Alert>
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
-          <label htmlFor="as-profile"><strong>Profile</strong></label><br />
-          <select id="as-profile" value={pid} onChange={(e) => setPick(e.target.value)}>
-            {profiles.data?.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name ?? ''} {p.relationship === 'self' ? '(me)' : `(${p.relationship})`}</option>)}
-          </select>
+          <ProfileSelect legend="Profile" profiles={profiles.data ?? []} value={pid} onChange={setPick} />
           {pid && <Ask key={pid} pid={pid} />}
         </>
       )}
@@ -44,7 +43,7 @@ function Ask({ pid }: { pid: string }) {
     try { setAnswer(await post<Answer>(path, body)) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <section aria-label="Ask">
+    <section aria-label="Ask" className="panel">
       <p>{TOPICS.map(([k, label]) => <span key={k}><Button variant="secondary" disabled={busy} onClick={() => ask({ topic: k })}>{label}</Button>{' '}</span>)}</p>
       <form onSubmit={(e) => { e.preventDefault(); ask({ question: question.trim() }) }}>
         <label htmlFor="as-question">Or type your question</label><br />

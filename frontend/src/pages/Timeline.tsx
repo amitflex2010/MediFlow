@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { ClosedNote } from '../components/ClosedNote'
 import { Link, useParams } from 'react-router-dom'
 import { Select } from '../components/Reports'
-import { Alert, Button, FormField, Loading, Modal } from '../components/ui'
+import { Icon, type IconName } from '../components/icons'
+import { PageHead } from '../components/portal'
+import { ProfileSelect } from '../components/ProfileSelect'
+import { Alert, Button, EmptyState, FormField, Loading, Modal } from '../components/ui'
 import { RECORD_TYPES, typeLabel } from '../lib/recordTypes'
 import { useLoad } from '../lib/useLoad'
 
@@ -19,6 +22,7 @@ const KINDS: Record<string, string> = {
   visit: 'Visit', consultation: 'Consultation', prescription: 'Prescription', report: 'Report', document: 'Patient upload', allergy: 'Allergy',
   condition: 'Condition', medication: 'Medication', procedure: 'Surgery or procedure', vaccination: 'Vaccination', vitals: 'Vitals',
 }
+const PICTURE: Record<string, IconName> = { visit: 'clinic', consultation: 'doctor', prescription: 'pill', report: 'file', document: 'upload', allergy: 'bell', condition: 'heart', medication: 'pill', procedure: 'plus', vaccination: 'tick', vitals: 'chart' }
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { dateStyle: 'medium' })
 const NONE = { type: '', clinic_id: '', doctor_id: '', date_from: '', date_to: '' }
 
@@ -40,13 +44,11 @@ export function MyTimeline() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>My timeline</h1>
+      <PageHead icon="heart" title="My timeline" lead="Visits, prescriptions, reports and more, in date order." />
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
-          <Select id="tl-profile" label="Profile" value={pid} onChange={setPick}>
-            {profiles.data?.map((p) => <option key={p.id} value={p.id}>{`${p.first_name} ${p.last_name ?? ''}`.trim()} ({p.relationship})</option>)}
-          </Select>
+          <ProfileSelect legend="Profile" profiles={profiles.data ?? []} value={pid} onChange={setPick} />
           {pid && (profiles.data?.find((p) => p.id === pid)?.records_open === false ? <ClosedNote /> : <Events key={pid} path={`/me/patients/${pid}/timeline`} />)}
         </>
       )}
@@ -65,7 +67,7 @@ function Events({ path }: { path: string }) {
   const related = open?.appointment_id ? d?.entries.filter((e) => e.appointment_id === open.appointment_id && !(e.id === open.id && e.kind === open.kind)) ?? [] : []
   return (
     <>
-      <form aria-label="Filters" onSubmit={(e) => e.preventDefault()} style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'end' }}>
+      <form aria-label="Filters" onSubmit={(e) => e.preventDefault()} className="toolbar">
         <Select id="f-type" label="Record type" value={f.type} onChange={(v) => set('type', v)}><option value="">All</option>{RECORD_TYPES.map(([k, l]) => <option key={k} value={k}>{k === 'documents' ? 'Patient uploads' : l}</option>)}</Select>
         <Select id="f-clinic" label="Clinic" value={f.clinic_id} onChange={(v) => set('clinic_id', v)}><option value="">All</option>{d?.clinics.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         <Select id="f-doctor" label="Doctor" value={f.doctor_id} onChange={(v) => set('doctor_id', v)}><option value="">All</option>{d?.doctors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
@@ -75,14 +77,17 @@ function Events({ path }: { path: string }) {
       {list.error && <Alert kind="error">{list.error}</Alert>}
       {d && d.not_shared.length > 0 && <Alert kind="info">The patient has not shared these from other clinics: {d.not_shared.map(typeLabel).join(', ').replace('Documents you uploaded', 'Patient uploads')}.</Alert>}
       {list.loading && !d && <Loading />}
-      {d?.entries.length === 0 && <p>Nothing matches.</p>}
-      <ol style={{ listStyle: 'none', padding: 0 }}>
+      {d?.entries.length === 0 && <EmptyState title="Nothing matches" />}
+      <ol className="timeline">
         {d?.entries.map((e) => (
-          <li key={`${e.kind}-${e.id}`} style={{ borderLeft: '3px solid #ccc', paddingLeft: '1rem', marginBottom: '1rem' }}>
-            <small>{day(e.occurred_at)} · <strong>{KINDS[e.kind] ?? e.kind}</strong>{!e.current && ' · closed'}{e.via_consent && ' · shared with consent'}</small><br />
-            {e.title}{e.summary ? ` — ${e.summary}` : ''}<br />
-            <small>{e.source.label}{e.source.organisation ? ` (${e.source.organisation})` : ''} · {e.kind === 'document' ? 'uploaded' : 'recorded'} by {e.author.name ?? 'unknown'}</small>{' '}
-            <Button variant="secondary" onClick={() => setOpen(e)}>Details</Button>
+          <li key={`${e.kind}-${e.id}`}>
+            <span className="tile small" aria-hidden="true"><Icon name={PICTURE[e.kind] ?? 'file'} /></span>
+            <div className="card">
+              <small className="muted">{day(e.occurred_at)} · <strong>{KINDS[e.kind] ?? e.kind}</strong>{!e.current && ' · closed'}{e.via_consent && ' · shared with consent'}</small><br />
+              <strong>{e.title}</strong>{e.summary ? ` — ${e.summary}` : ''}<br />
+              <small className="muted">{e.source.label}{e.source.organisation ? ` (${e.source.organisation})` : ''} · {e.kind === 'document' ? 'uploaded' : 'recorded'} by {e.author.name ?? 'unknown'}</small>{' '}
+              <Button variant="secondary" onClick={() => setOpen(e)}>Details</Button>
+            </div>
           </li>
         ))}
       </ol>

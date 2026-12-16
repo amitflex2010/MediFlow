@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { AiConsents } from '../components/Ai'
+import { DateInput } from '../components/DateInput'
+import { PageHead } from '../components/portal'
+import { ProfileSelect } from '../components/ProfileSelect'
 import { Alert, Button, Loading, Table } from '../components/ui'
 import { del, post } from '../lib/api'
 import { RECORD_TYPES, typeLabel } from '../lib/recordTypes'
@@ -10,7 +13,6 @@ interface Clinic { id: string; name: string; city: string | null }
 interface Consent { id: string; clinic_id: string; clinic_name: string; city: string | null; created_at: string; expires_at: string | null; revoked_at: string | null; active: boolean; purpose: string | null; record_types: string[] | null }
 interface Access { at: string; who: string; clinic: string | null; action: string }
 
-const name = (p: Profile) => `${p.first_name} ${p.last_name ?? ''}`.trim() + (p.relationship === 'self' ? ' (me)' : ` (${p.relationship})`)
 const date = (iso: string) => new Date(iso).toLocaleDateString([], { dateStyle: 'medium' })
 
 /** The patient decides which other clinics may see the records held elsewhere. */
@@ -20,13 +22,11 @@ export function RecordSharing() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>Record sharing</h1>
-      <p>By default each clinic sees only its own records about you. Here you can let a clinic's doctors also see records from your visits at other clinics. You can stop sharing at any time.</p>
+      <PageHead icon="share" title="Record sharing" lead="By default each clinic sees only its own records about you. Here you can let a clinic's doctors also see records from your visits at other clinics. You can stop sharing at any time." />
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
-          <label htmlFor="rs-profile"><strong>Profile</strong></label><br />
-          <select id="rs-profile" value={pid} onChange={(e) => setPick(e.target.value)}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select>
+          <ProfileSelect legend="Profile" profiles={profiles.data ?? []} value={pid} onChange={setPick} />
           {pid && <Consents key={pid} pid={pid} closed={profiles.data?.find((p) => p.id === pid)?.records_open === false} />}
           {pid && !(profiles.data?.find((p) => p.id === pid)?.records_open === false) && <AiConsents key={`ai-${pid}`} patientId={pid} />}
           {pid && !(profiles.data?.find((p) => p.id === pid)?.records_open === false) && <AccessHistory key={`a-${pid}`} pid={pid} />}
@@ -49,7 +49,7 @@ function Consents({ pid, closed }: { pid: string; closed: boolean }) {
   const grant = () => run(() => post(`/me/patients/${pid}/consents`, { clinic_id: clinic, purpose: purpose.trim(), record_types: types.length === RECORD_TYPES.length ? null : types, expires_at: until ? new Date(`${until}T23:59:59`).toISOString() : null }), 'Sharing enabled.')
   const rows = list.data ?? []
   return (
-    <section aria-label="Sharing">
+    <section aria-label="Sharing" className="panel">
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
       {closed ? <Alert kind="info">This person is now an adult. Nothing new can be shared from this account, but you can still stop an existing share.</Alert> : <>
@@ -57,7 +57,7 @@ function Consents({ pid, closed }: { pid: string; closed: boolean }) {
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'end', flexWrap: 'wrap' }}>
         <div><label htmlFor="rs-clinic">Clinic</label><br />
           <select id="rs-clinic" value={clinic} onChange={(e) => setClinic(e.target.value)}><option value="">Choose…</option>{clinics.data?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? `, ${c.city}` : ''}</option>)}</select></div>
-        <div><label htmlFor="rs-until">Until (optional)</label><br /><input id="rs-until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></div>
+        <div><label htmlFor="rs-until">Until (optional)</label><br /><DateInput id="rs-until" value={until} onChange={(e) => setUntil(e.target.value)} /></div>
         <div><label htmlFor="rs-purpose">Why are you sharing?</label><br /><input id="rs-purpose" maxLength={300} value={purpose} onChange={(e) => setPurpose(e.target.value)} /></div>
       </div>
       <fieldset style={{ margin: '1rem 0' }}>
@@ -89,7 +89,7 @@ function AccessHistory({ pid }: { pid: string }) {
   const list = useLoad<Access[]>(`/me/patients/${pid}/access-history`)
   const rows = (list.data ?? []).map((r, i) => ({ ...r, key: `${r.at}-${i}` }))
   return (
-    <section aria-label="Access history">
+    <section aria-label="Access history" className="panel">
       <h2>Who has opened your records</h2>
       {list.error && <Alert kind="error">{list.error}</Alert>}
       <Table rows={rows} rowKey={(r) => r.key} empty="No one from a clinic has opened these records yet" columns={[

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ClosedNote } from '../components/ClosedNote'
+import { PageHead } from '../components/portal'
 import { ProfileSelect, type Profile } from '../components/ProfileSelect'
 import { TrendChart, type Series } from '../components/TrendChart'
 import { Alert, FormField, Loading } from '../components/ui'
@@ -14,13 +15,12 @@ export function HealthTrends() {
   const pid = pick || profiles.data?.[0]?.id || ''
   return (
     <>
-      <h1>Health trends</h1>
-      <p>Readings recorded by clinics and on your reports. This page does not say whether they are good or bad; ask your doctor.</p>
+      <PageHead icon="chart" title="Health trends" lead="Readings recorded by clinics and on your reports. This page does not say whether they are good or bad; ask your doctor." />
       {profiles.error && <Alert kind="error">{profiles.error}</Alert>}
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'end' }}>
-            <ProfileSelect profiles={profiles.data ?? []} value={pid} onChange={setPick} />
+          <ProfileSelect profiles={profiles.data ?? []} value={pid} onChange={setPick} />
+          <div className="toolbar">
             <FormField id="ht-from" label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             <FormField id="ht-to" label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>

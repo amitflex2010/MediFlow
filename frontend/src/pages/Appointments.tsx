@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/icons'
-import { Alert, Button, buttonClass, FormField, Loading, Modal, Status, Table } from '../components/ui'
+import { Choice, DateTile, PageHead } from '../components/portal'
+import { Alert, Button, buttonClass, EmptyState, FormField, Loading, Modal, Status, Table } from '../components/ui'
 import { SlotPicker, type Slot } from '../components/SlotPicker'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -58,16 +59,20 @@ export function Appointments() {
     setOpen(await api<Detail>(`/appointments/${a.id}`))
   }
 
+  const actionButtons = (a: Appt) => a.actions.filter((x) => !QUEUE_ACTIONS.includes(x)).map((x) => (
+    <Button key={x} variant="secondary" onClick={() => run(a, x)}>{x === 'confirmed' && ['checked_in', 'waiting'].includes(a.status) ? 'Undo check-in' : LABEL[x] ?? x}</Button>
+  ))
+
   return (
     <>
-      <div className="page-head">
-        <h1>{isPatient ? 'My appointments' : 'Appointments'}</h1>
+      <PageHead icon="calendar" title={isPatient ? 'My appointments' : 'Appointments'}>
         {isPatient ? <Link className={buttonClass()} to="/book"><Icon name="add" />Book an appointment</Link> : can('appointment:manage') && <Link className={buttonClass()} to="/appointments/new"><Icon name="add" />Book for a patient</Link>}
-      </div>
+      </PageHead>
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
       <div className="toolbar">
         {isPatient && <ProfileSelect profiles={profiles.data ?? []} value={who} onChange={setWho} all="Everyone" />}
+        {isPatient && <Choice legend="Show" value={f.when} onChange={(when) => setF({ ...f, when })} options={[['upcoming', 'Upcoming'], ['past', 'Past'], ['', 'All']]} />}
         {!isPatient && (
           <div><label htmlFor="f-clinic">Clinic</label><br />
             <select id="f-clinic" value={f.clinic_id} onChange={(e) => setF({ ...f, clinic_id: e.target.value })}>
@@ -79,12 +84,38 @@ export function Appointments() {
             <option value="">Any</option>{STATUSES.map((s) => <option key={s} value={s}>{human(s)}</option>)}
           </select></div>
         <FormField id="f-date" label="Date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-        <div><label htmlFor="f-when">Show</label><br />
-          <select id="f-when" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })}>
-            <option value="">All by date</option><option value="upcoming">Upcoming</option><option value="past">Past</option>
-          </select></div>
+        {!isPatient && (
+          <div><label htmlFor="f-when">Show</label><br />
+            <select id="f-when" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })}>
+              <option value="">All by date</option><option value="upcoming">Upcoming</option><option value="past">Past</option>
+            </select></div>
+        )}
       </div>
-      {list.loading ? <Loading /> : (
+      {list.loading ? <Loading /> : isPatient ? (
+        !list.data?.length ? <EmptyState title="No appointments found" /> : (
+          <ul className="stack" style={{ listStyle: 'none', padding: 0 }}>
+            {list.data.map((a) => (
+              <li key={a.id} className="card">
+                <ul className="rows">
+                  <li style={{ padding: 0 }}>
+                    <DateTile iso={a.start_at} timeZone={a.timezone} />
+                    <span className="row-main">
+                      <strong>{a.doctor_name}</strong>
+                      <small>{when(a)} · {a.clinic_name}</small>
+                      <small>{a.patient_name} · {human(a.consultation_type)} · {a.reference}</small>
+                    </span>
+                    <Status value={a.status} />
+                    <span className="actions">
+                      <Button variant="secondary" onClick={() => show(a)}>Details</Button>
+                      {actionButtons(a)}
+                    </span>
+                  </li>
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
         <Table rows={list.data ?? []} rowKey={(a) => a.id} empty="No appointments found" columns={[
           { header: 'When', cell: (a) => <button type="button" className="linklike" onClick={() => show(a)}>{when(a)}</button> },
           { header: 'Patient', cell: (a) => a.patient_name },
@@ -93,7 +124,7 @@ export function Appointments() {
           { header: 'Status', cell: (a) => <><Status value={a.status} />{a.needs_attention && <strong title="Doctor's hours changed"> ⚠ needs attention</strong>}</> },
           { header: 'Ref', cell: (a) => a.reference },
           ...(can('billing:manage') ? [{ header: 'Bill', cell: (a: Appt) => (['cancelled', 'no_show', 'requested'].includes(a.status) ? '—' : <Link to={`/billing/new?appointment=${a.id}&clinic=${a.clinic_id}`}>Invoice</Link>) }] : []),
-          { header: 'Actions', cell: (a) => a.actions.filter((x) => !QUEUE_ACTIONS.includes(x)).map((x) => <Button key={x} variant="secondary" onClick={() => run(a, x)}>{x === 'confirmed' && ['checked_in', 'waiting'].includes(a.status) ? 'Undo check-in' : LABEL[x] ?? x}</Button>) },
+          { header: 'Actions', cell: actionButtons },
         ]} />
       )}
       <Modal title={open ? `Appointment ${open.reference}` : ''} open={!!open} onClose={() => setOpen(null)}>
