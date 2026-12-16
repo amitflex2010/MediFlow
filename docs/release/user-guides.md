@@ -24,7 +24,8 @@ did what, **Users** to suspend leavers.
 - **Front desk** shows today: who is expected, waiting and with the doctor. Check patients in from here.
 - **New patient:** **Patients** → search first, so you do not create a duplicate. If they already have a
   record, register that one at your clinic. Open a patient → **Edit contact details** to correct mobile, email,
-  address or emergency contact.
+  address or emergency contact. After verifying the email, **Invite to patient login** emails the patient a
+  link to choose a password.
 - **Book:** **Appointments** → Book for a patient. For someone at the desk without a booking choose **Walk-in**
   and the slot happening now; they are checked in straight away.
 - **Queue:** call the next patient; withdraw a call if they are not there. Only a doctor or admin can move

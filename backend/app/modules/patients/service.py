@@ -3,10 +3,11 @@ import hmac
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
@@ -14,7 +15,8 @@ from app.core.otp import get_sender
 from app.core.permissions import Role
 from app.core.security import hash_password, password_is_strong
 from app.modules.audit import service as audit
-from app.modules.identity.models import Membership, User
+from app.modules.identity import service as identity
+from app.modules.identity.models import Membership, OneTimeToken, User
 from app.modules.patients import matching
 from app.modules.patients.models import (
     ClinicRegistration,
@@ -106,11 +108,21 @@ def staff_out(p: Patient, reg: ClinicRegistration, include_health: bool) -> Staf
         emergency_contact=p.emergency_contact,
         mobile_verified=p.mobile_verified_at is not None,
         email_verified=p.email_verified_at is not None,
+        login=_login_state(p),
         is_minor=age_on(p.date_of_birth) < 18,
         missing_fields=missing_fields(p),
         blood_group=p.blood_group if include_health else None,
         health_profile=p.health_profile if include_health else None,
     )
+
+
+def _login_state(p: Patient) -> Literal["none", "invited", "active"]:
+    """none | invited | active: whether this patient can sign in to see their own records."""
+    session = object_session(p)
+    owner = session.get(User, p.owner_user_id) if session and p.owner_user_id else None
+    if owner is None:
+        return "none"
+    return "invited" if owner.status == "pending" else "active"
 
 
 def _masked(c: Patient) -> MaskedMatch:
@@ -158,18 +170,18 @@ def register_patient_account(db: Session, data: PatientRegister) -> tuple[User, 
     if not password_is_strong(data.password):
         raise AppError(422, "weak_password", "Password needs 10+ characters with letters and digits")
     email = data.email.lower()
-    if db.scalar(select(User.id).where(User.email == email)):
+    user = db.scalar(select(User).where(User.email == email))
+    if user is not None and not _is_withdrawn_invite(db, user):
         raise AppError(409, "email_in_use", "An account with this email already exists")
-    user = User(
-        tenant_id=None,
-        email=email,
-        full_name=f"{data.first_name} {data.last_name or ''}".strip(),
-        status="active",
-        password_hash=hash_password(data.password),
-    )
-    db.add(user)
+    if user is None:
+        user = User(tenant_id=None, email=email, full_name="")
+        db.add(user)
+        db.flush()
+        db.add(Membership(user_id=user.id, clinic_id=None, role=Role.PATIENT))
+    user.full_name = f"{data.first_name} {data.last_name or ''}".strip()
+    user.status = "active"
+    user.password_hash = hash_password(data.password)
     db.flush()
-    db.add(Membership(user_id=user.id, clinic_id=None, role=Role.PATIENT))
     patient = _new_patient(db, user.id, "self", data)
     audit.record(
         db,
@@ -535,7 +547,10 @@ def staff_update(
 ) -> tuple[Patient, ClinicRegistration]:
     p, reg = get_registered(db, clinic, patient_id)
     changes = data.model_dump(exclude_unset=True, mode="json")
+    before = p.email
     _apply(p, changes)
+    if p.email != before:
+        _withdraw_invite(db, p)
     audit.record(
         db,
         action="patient.staff_update",
@@ -547,6 +562,89 @@ def staff_update(
     )
     db.commit()
     return p, reg
+
+
+# ---------------- patient sign-in ----------------
+
+
+def _end_activation_links(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(
+        update(OneTimeToken)
+        .where(OneTimeToken.user_id == user_id, OneTimeToken.used_at.is_(None))
+        .values(used_at=_now())
+    )
+
+
+def _withdraw_invite(db: Session, p: Patient) -> None:
+    """An invitation not yet used went to the old address, so it must stop working."""
+    owner = db.get(User, p.owner_user_id) if p.owner_user_id else None
+    if owner is None or owner.status != "pending":
+        return
+    _end_activation_links(db, owner.id)
+    owner.status = "inactive"
+    p.owner_user_id = None
+
+
+def _is_withdrawn_invite(db: Session, user: User) -> bool:
+    """A never-used patient account left behind when an email was corrected; safe to use again."""
+    roles = set(db.scalars(select(Membership.role).where(Membership.user_id == user.id)))
+    owns = db.scalar(select(Patient.id).where(Patient.owner_user_id == user.id).limit(1))
+    never_used = user.status == "inactive" and user.password_hash is None
+    return never_used and roles == {Role.PATIENT} and owns is None
+
+
+def invite_to_login(
+    db: Session, clinic: Clinic, actor: User, patient_id: uuid.UUID
+) -> tuple[Patient, ClinicRegistration, str]:
+    """Gives a patient registered at the desk their own sign-in. Returns the activation token to email;
+    the desk never sees it or the password."""
+    p, reg = get_registered(db, clinic, patient_id)
+    if age_on(p.date_of_birth) < 18:
+        raise AppError(422, "minor_patient", "A child is added by a parent from the parent's own account")
+    if not p.email or p.email_verified_at is None:
+        raise AppError(422, "email_not_verified", "Verify the patient's email first")
+    elsewhere = db.scalar(
+        select(ClinicRegistration.id)
+        .join(Clinic, Clinic.id == ClinicRegistration.clinic_id)
+        .where(ClinicRegistration.patient_id == p.id, Clinic.tenant_id != clinic.tenant_id)
+        .limit(1)
+    )
+    if elsewhere:  # one organisation must not open records held by another
+        raise AppError(
+            409,
+            "registered_elsewhere",
+            "This patient is also registered elsewhere and cannot be invited here",
+        )
+
+    user = db.get(User, p.owner_user_id) if p.owner_user_id else None
+    if user is not None and user.status != "pending":
+        raise AppError(409, "already_has_login", "This patient can already sign in")
+    if user is None:
+        user = db.scalar(select(User).where(User.email == p.email))
+        if user is not None and not _is_withdrawn_invite(db, user):
+            raise AppError(409, "email_in_use", "Another account already uses this email")
+        if user is None:
+            name = f"{p.first_name} {p.last_name or ''}".strip()
+            user = User(tenant_id=None, email=p.email, full_name=name, status="pending")
+            db.add(user)
+            db.flush()
+            db.add(Membership(user_id=user.id, clinic_id=None, role=Role.PATIENT))
+        user.status = "pending"
+        p.owner_user_id = user.id
+        p.relationship = "self"
+    _end_activation_links(db, user.id)  # only the newest link works
+    token = identity.create_one_time_token(db, user, "activation")
+    audit.record(
+        db,
+        action="patient.login_invite",
+        resource_type="patient",
+        resource_id=p.id,
+        actor_user_id=actor.id,
+        tenant_id=clinic.tenant_id,
+        details={"clinic_id": str(clinic.id)},
+    )
+    db.commit()
+    return p, reg, token
 
 
 # ---------------- OTP verification ----------------

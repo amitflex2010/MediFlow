@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ContactEdit } from '../components/ContactEdit'
+import { LoginInvite } from '../components/LoginInvite'
 import { ReportUpload } from '../components/Reports'
 import { Alert, Button, FormField, Modal, Table } from '../components/ui'
 import { api, ApiError, post } from '../lib/api'
@@ -13,7 +14,7 @@ interface Hit { id: string; patient_number: string; clinic_patient_number: strin
 interface Detail {
   id: string; patient_number: string; clinic_patient_number: string; first_name: string; last_name: string | null
   date_of_birth: string; gender: string; mobile: string | null; email: string | null
-  address: Record<string, string | null>; emergency_contact: Record<string, string | null>; mobile_verified: boolean; blood_group: string | null
+  address: Record<string, string | null>; emergency_contact: Record<string, string | null>; mobile_verified: boolean; is_minor?: boolean; login?: 'none' | 'invited' | 'active'; blood_group: string | null
   health_profile: Record<string, unknown> | null; missing_fields?: string[]; email_verified?: boolean
 }
 interface Match { patient_id: string; patient_number: string; name_masked: string; birth_year: number; mobile_masked: string | null }
@@ -102,6 +103,7 @@ function DetailModal({ base, detail, canEdit, canUpload, onClose, onChange }: { 
       {detail.missing_fields && detail.missing_fields.length > 0 && <Alert kind="info">Still to collect: {detail.missing_fields.map((f) => f.replaceAll('_', ' ')).join(', ')}.</Alert>}
       {canEdit && detail.email && !detail.email_verified && <Verify key={`e-${detail.id}`} channel="email" base={base} id={detail.id} onDone={onChange} />}
       {canEdit && detail.mobile && !detail.mobile_verified && <Verify key={`m-${detail.id}`} channel="mobile" base={base} id={detail.id} onDone={onChange} />}
+      {canEdit && <LoginInvite key={`i-${detail.id}`} path={`${base}/${detail.id}`} patient={detail} onSent={onChange} />}
       {canEdit && <ContactEdit key={detail.id} path={`${base}/${detail.id}`} patient={detail} onSaved={onChange} />}
       {canUpload && (
         <section aria-label="Add a report">
