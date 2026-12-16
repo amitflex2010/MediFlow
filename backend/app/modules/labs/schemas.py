@@ -8,6 +8,9 @@ Kind = Literal["lab", "diagnostic"]
 OrderStatus = Literal["requested", "collected", "processing", "completed", "cancelled"]
 Source = Literal["clinic", "external_lab", "patient"]
 Flag = Literal["normal", "low", "high", "abnormal"]
+Category = Literal[
+    "lab_report", "imaging", "prescription", "discharge_summary", "surgery", "vaccination", "other"
+]
 
 
 # ---------------- catalogue ----------------
@@ -212,6 +215,8 @@ class ReportOut(BaseModel):
     via_consent: bool
     results: list[ResultOut]
     reviews: list[ReviewOut]  # doctors only
+    category: str | None
+    description: str | None
 
 
 class UploadAck(BaseModel):
@@ -220,3 +225,16 @@ class UploadAck(BaseModel):
     id: uuid.UUID
     title: str
     report_date: date
+
+
+class DocumentUpdate(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    report_date: date
+    category: Category
+    description: str | None = Field(default=None, max_length=1000)
+    lab_name: str | None = Field(default=None, max_length=200)
+
+
+class DocumentChange(BaseModel):
+    changed_at: datetime
+    previous: dict[str, str | None]

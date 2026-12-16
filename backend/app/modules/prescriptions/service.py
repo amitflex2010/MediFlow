@@ -305,7 +305,7 @@ def _warnings(db: Session, rx: Prescription, items: list[PrescriptionItem]) -> l
 
 def records_visible_items(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID):
     q = select(ClinicalItem).where(ClinicalItem.patient_id == patient_id)
-    if records.active_consent(db, patient_id, clinic_id) is None:
+    if "allergies" not in records.shared_types(db, patient_id, clinic_id):
         q = q.where(ClinicalItem.clinic_id == clinic_id)
     return q
 

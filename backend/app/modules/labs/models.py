@@ -1,8 +1,9 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.mixins import IdMixin
@@ -114,6 +115,10 @@ class Report(IdMixin, Base):
     error_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_marked_by: Mapped[uuid.UUID | None] = _fk("users", nullable=True)
     error_reason: Mapped[str | None] = mapped_column(String(300))
+    category: Mapped[str | None] = mapped_column(String(30))  # patient documents only
+    description: Mapped[str | None] = mapped_column(String(1000))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdrawn_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
 
 
 class ReportResult(IdMixin, Base):
@@ -148,3 +153,14 @@ class ReportReview(IdMixin, Base):
     note: Mapped[str] = mapped_column(Text)
     follow_up_consultation_id: Mapped[uuid.UUID | None] = _fk("consultations", nullable=True)
     created_at: Mapped[datetime] = _created()
+
+
+class ReportMetadataChange(IdMixin, Base):
+    """What a patient upload's details said before a correction. Append-only."""
+
+    __tablename__ = "report_metadata_changes"
+
+    report_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("reports.id"), index=True)
+    changed_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    previous: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

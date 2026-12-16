@@ -63,6 +63,17 @@ def consultations(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, C
                     source=_source(clinic, org),
                     author=Author(user_id=uid, name=name),
                     via_consent=False,
+                    appointment_id=c.appointment_id,
+                    details={
+                        k: v
+                        for k, v in (
+                            ("Diagnosis", primary),
+                            ("Chief complaint", c.chief_complaint),
+                            ("Assessment", c.assessment),
+                            ("Plan", c.plan),
+                        )
+                        if v
+                    },
                 ),
             )
         )
@@ -124,7 +135,7 @@ def clinical_items(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, 
         .join(Clinic, Clinic.id == ClinicalItem.clinic_id)
         .join(Tenant, Tenant.id == Clinic.tenant_id)
         .join(User, User.id == ClinicalItem.recorded_by)
-        .where(ClinicalItem.patient_id == patient_id, ClinicalItem.status == "active")
+        .where(ClinicalItem.patient_id == patient_id, ClinicalItem.status != "entered_in_error")
         .order_by(ClinicalItem.created_at.desc())
     ).all()
     return [
@@ -139,6 +150,8 @@ def clinical_items(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, 
                 source=_source(clinic, org),
                 author=Author(user_id=i.recorded_by, name=name),
                 via_consent=False,
+                current=i.status == "active",
+                details={} if i.status == "active" else {"Closed": i.resolution or "resolved"},
             ),
         )
         for i, clinic, org, name in rows

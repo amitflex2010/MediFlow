@@ -469,7 +469,11 @@ def test_clinical_records_of_other_clinics_follow_the_consent_rule(client, two_t
     pid = w["profile"]["id"]
     vitals_url = f"{API}/appointments/{a['id']}/vitals"
     assert client.get(vitals_url, headers=w["dhead"]).json() == []
-    client.post(f"{API}/me/patients/{pid}/consents", headers=w["pat"], json={"clinic_id": w["c1"]})
+    client.post(
+        f"{API}/me/patients/{pid}/consents",
+        headers=w["pat"],
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
+    )
     rows = client.get(vitals_url, headers=w["dhead"]).json()
     assert [(r["pulse"], r["via_consent"]) for r in rows] == [(64, True)]
     assert elsewhere

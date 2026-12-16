@@ -39,6 +39,11 @@ def prescriptions(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, C
                     source=Source(type="clinic", label=clinic.name, clinic_id=clinic.id, organisation=org),
                     author=Author(user_id=uid, name=name),
                     via_consent=False,
+                    appointment_id=rx.appointment_id,
+                    details={
+                        i["name"]: ", ".join(str(x) for x in (i.get("dose"), i.get("frequency")) if x)
+                        for i in (rx.snapshot or {}).get("items", [])
+                    },
                 ),
             )
         )

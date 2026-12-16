@@ -32,6 +32,7 @@ from app.modules.labs.models import (  # noqa: F401,E402
     LabTest,
     LabTestParameter,
     Report,
+    ReportMetadataChange,
     ReportResult,
     ReportReview,
 )

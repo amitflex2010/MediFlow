@@ -209,21 +209,26 @@ def _treating_clinics(db: Session, doctor: DoctorProfile, patient_id: uuid.UUID)
     )
 
 
+def _record_type(r: Report) -> str:
+    return "documents" if r.source == "patient" else "reports"
+
+
 def _doctor_report(
     db: Session, p: Principal, report_id: uuid.UUID, lock: bool = False
-) -> tuple[Report, DoctorProfile, bool]:
-    """The report, if this doctor may see it, and whether that relies on the patient's consent."""
+) -> tuple[Report, DoctorProfile, uuid.UUID, bool]:
+    """The report if this doctor may see it, and the clinic they see it from when that relies on consent."""
     doctor = _doctor(db, p)
     q = select(Report).where(Report.id == report_id)
     if lock:
         q = q.with_for_update()
     r = db.scalar(q)
-    if r is not None:
+    if r is not None and r.withdrawn_at is None:
         clinics = _treating_clinics(db, doctor, r.patient_id)
         if r.clinic_id in clinics:
-            return r, doctor, False
-        if any(records.active_consent(db, r.patient_id, c) for c in clinics):
-            return r, doctor, True
+            return r, doctor, r.clinic_id, False
+        for c in clinics:
+            if _record_type(r) in records.shared_types(db, r.patient_id, c):
+                return r, doctor, c, True
     raise not_found("Report")  # not yours to know about
 
 
@@ -265,7 +270,7 @@ def _order_out(db: Session, o: LabOrder, doctor: DoctorProfile | None) -> OrderO
     count = db.scalar(
         select(func.count())
         .select_from(Report)
-        .where(Report.order_id == o.id, Report.error_marked_at.is_(None))
+        .where(Report.order_id == o.id, Report.error_marked_at.is_(None), Report.withdrawn_at.is_(None))
     )
     mine = doctor is not None and doctor.id == o.doctor_id
     return OrderOut(
@@ -352,10 +357,21 @@ def list_orders(db: Session, p: Principal, appointment_id: uuid.UUID) -> list[Or
     doctor = _doctor(db, p)
     a = _appointment(db, p, doctor, appointment_id)
     q = select(LabOrder).where(LabOrder.patient_id == a.patient_id)
-    if records.active_consent(db, a.patient_id, a.clinic_id) is None:
+    if "reports" not in records.shared_types(db, a.patient_id, a.clinic_id):
         q = q.where(LabOrder.clinic_id == a.clinic_id)
     rows = db.scalars(q.order_by(LabOrder.created_at.desc()).limit(100))
-    return [_order_out(db, o, doctor) for o in rows]
+    out = [_order_out(db, o, doctor) for o in rows]
+    audit.record(
+        db,
+        action="records.view",
+        resource_type="patient",
+        resource_id=a.patient_id,
+        actor_user_id=p.user.id,
+        tenant_id=a.tenant_id,
+        details={"what": "lab orders", "clinic_id": str(a.clinic_id)},
+    )
+    db.commit()
+    return out
 
 
 def set_order_status(db: Session, p: Principal, order_id: uuid.UUID, data: OrderStatusIn) -> OrderOut:
@@ -408,6 +424,8 @@ def _store(
     filename: str | None,
     declared: str | None,
     data: bytes,
+    category: str | None = None,
+    description: str | None = None,
 ) -> Report:
     title = title.strip()
     if not 2 <= len(title) <= 200:
@@ -423,6 +441,7 @@ def _store(
         Report.clinic_id == clinic_id,
         Report.sha256 == digest,
         Report.error_marked_at.is_(None),
+        Report.withdrawn_at.is_(None),
     )
     if db.scalar(duplicate):
         raise AppError(409, "duplicate_report", "This file has already been uploaded for this patient")
@@ -444,6 +463,8 @@ def _store(
             title=title,
             report_date=report_date,
             source=source,
+            category=(category or "other") if source == "patient" else None,
+            description=(description or "").strip() or None,
             lab_name=(lab_name or "").strip()[:200] or None,
             storage_key=key,
             filename=safe or "report",
@@ -476,13 +497,20 @@ def _store(
     return r
 
 
+def _staff_source(meta: dict[str, Any]) -> None:
+    """Only patients create patient documents: they can later edit or withdraw them."""
+    if meta["source"] == "patient":
+        raise AppError(422, "validation_error", "Choose the clinic or an external lab as the source")
+
+
 def doctor_upload(db: Session, p: Principal, appointment_id: uuid.UUID, **meta: Any) -> ReportOut:
+    _staff_source(meta)
     doctor = _doctor(db, p)
     a = _appointment(db, p, doctor, appointment_id)
     r = _store(
         db, actor=p.user, tenant_id=a.tenant_id, clinic_id=a.clinic_id, patient_id=a.patient_id, **meta
     )
-    return _report_out(db, r, doctor_view=True, via_consent=False)
+    return report_out(db, r, doctor_view=True, via_consent=False)
 
 
 def staff_upload(
@@ -490,6 +518,7 @@ def staff_upload(
 ) -> UploadAck:
     if not p.can(Perm.REPORT_UPLOAD, clinic_id):
         raise forbidden()
+    _staff_source(meta)
     clinic = db.scalar(select(Clinic).where(Clinic.id == clinic_id, Clinic.tenant_id == p.tenant_id))
     registered = clinic and db.scalar(
         select(ClinicRegistration.id).where(
@@ -519,7 +548,7 @@ def patient_upload(
     meta["source"] = "patient"
     meta["order_id"] = None
     r = _store(db, actor=user, tenant_id=clinic.tenant_id, clinic_id=clinic.id, patient_id=patient.id, **meta)
-    return _report_out(db, r, doctor_view=False, via_consent=False)
+    return report_out(db, r, doctor_view=False, via_consent=False)
 
 
 # ---------------- reading, results, review ----------------
@@ -544,7 +573,7 @@ def _result_out(x: ReportResult, r: Report) -> ResultOut:
     )
 
 
-def _report_out(db: Session, r: Report, *, doctor_view: bool, via_consent: bool) -> ReportOut:
+def report_out(db: Session, r: Report, *, doctor_view: bool, via_consent: bool) -> ReportOut:
     clinic = db.get(Clinic, r.clinic_id)
     patient = db.get(Patient, r.patient_id)
     assert clinic is not None and patient is not None
@@ -592,17 +621,23 @@ def _report_out(db: Session, r: Report, *, doctor_view: bool, via_consent: bool)
         via_consent=via_consent,
         results=[_result_out(x, r) for x in results if doctor_view or x.voided_at is None],
         reviews=notes if doctor_view else [],
+        category=r.category,
+        description=r.description,
     )
 
 
 def list_for_appointment(db: Session, p: Principal, appointment_id: uuid.UUID) -> list[ReportOut]:
     doctor = _doctor(db, p)
     a = _appointment(db, p, doctor, appointment_id)
-    q = select(Report).where(Report.patient_id == a.patient_id)
-    if records.active_consent(db, a.patient_id, a.clinic_id) is None:
-        q = q.where(Report.clinic_id == a.clinic_id)
+    shared = records.shared_types(db, a.patient_id, a.clinic_id)
+    visible = [Report.clinic_id == a.clinic_id]
+    if "reports" in shared:
+        visible.append(Report.source != "patient")
+    if "documents" in shared:
+        visible.append(Report.source == "patient")
+    q = select(Report).where(Report.patient_id == a.patient_id, Report.withdrawn_at.is_(None), or_(*visible))
     rows = db.scalars(q.order_by(Report.report_date.desc(), Report.created_at.desc()).limit(100))
-    out = [_report_out(db, r, doctor_view=True, via_consent=r.clinic_id != a.clinic_id) for r in rows]
+    out = [report_out(db, r, doctor_view=True, via_consent=r.clinic_id != a.clinic_id) for r in rows]
     audit.record(
         db,
         action="report.list",
@@ -610,7 +645,11 @@ def list_for_appointment(db: Session, p: Principal, appointment_id: uuid.UUID) -
         resource_id=a.patient_id,
         actor_user_id=p.user.id,
         tenant_id=a.tenant_id,
-        details={"reports": len(out), "consent_used": any(x.via_consent for x in out)},
+        details={
+            "clinic_id": str(a.clinic_id),
+            "reports": len(out),
+            "consent_used": any(x.via_consent for x in out),
+        },
     )
     db.commit()
     return out
@@ -637,6 +676,7 @@ def inbox(db: Session, p: Principal, unreviewed_only: bool) -> list[ReportOut]:
         select(Report)
         .where(
             Report.error_marked_at.is_(None),
+            Report.withdrawn_at.is_(None),
             Report.clinic_id.in_(active_clinics),
             or_(Report.order_id.in_(my_orders), treating),
         )
@@ -646,9 +686,9 @@ def inbox(db: Session, p: Principal, unreviewed_only: bool) -> list[ReportOut]:
     if unreviewed_only:
         q = q.where(~select(ReportReview.id).where(ReportReview.report_id == Report.id).exists())
     rows = list(db.scalars(q))
-    out = [_report_out(db, r, doctor_view=True, via_consent=False) for r in rows]
+    out = [report_out(db, r, doctor_view=True, via_consent=False) for r in rows]
     for r in rows:
-        _audit_report(db, r, p.user.id, "report.view", {"via": "inbox"})
+        _audit_report(db, r, p.user.id, "report.view", {"via": "inbox", "clinic_id": str(r.clinic_id)})
     db.commit()
     return out
 
@@ -666,10 +706,10 @@ def _audit_report(db: Session, r: Report, user_id: uuid.UUID, action: str, detai
 
 
 def get_report(db: Session, p: Principal, report_id: uuid.UUID) -> ReportOut:
-    r, _, consent = _doctor_report(db, p, report_id)
-    _audit_report(db, r, p.user.id, "report.view", {"consent_used": consent})
+    r, _, viewer, consent = _doctor_report(db, p, report_id)
+    _audit_report(db, r, p.user.id, "report.view", {"clinic_id": str(viewer), "consent_used": consent})
     db.commit()
-    return _report_out(db, r, doctor_view=True, via_consent=consent)
+    return report_out(db, r, doctor_view=True, via_consent=consent)
 
 
 def _file(db: Session, r: Report, user_id: uuid.UUID, details: dict[str, Any]) -> tuple[bytes, str, str]:
@@ -682,12 +722,12 @@ def _file(db: Session, r: Report, user_id: uuid.UUID, details: dict[str, Any]) -
 
 
 def doctor_file(db: Session, p: Principal, report_id: uuid.UUID) -> tuple[bytes, str, str]:
-    r, _, consent = _doctor_report(db, p, report_id)
-    return _file(db, r, p.user.id, {"by": "doctor", "consent_used": consent})
+    r, _, viewer, consent = _doctor_report(db, p, report_id)
+    return _file(db, r, p.user.id, {"by": "doctor", "clinic_id": str(viewer), "consent_used": consent})
 
 
 def add_results(db: Session, p: Principal, report_id: uuid.UUID, data: ResultsIn) -> ReportOut:
-    r, _, consent = _doctor_report(db, p, report_id, lock=True)
+    r, _, _, consent = _doctor_report(db, p, report_id, lock=True)
     if r.error_marked_at is not None:
         raise AppError(409, "entered_in_error", "This report was marked as entered in error")
     for line in data.results:
@@ -734,24 +774,24 @@ def add_results(db: Session, p: Principal, report_id: uuid.UUID, data: ResultsIn
         )
     _audit_report(db, r, p.user.id, "report.results", {"count": len(data.results)})
     db.commit()
-    return _report_out(db, r, doctor_view=True, via_consent=consent)
+    return report_out(db, r, doctor_view=True, via_consent=consent)
 
 
 def void_result(db: Session, p: Principal, result_id: uuid.UUID, reason: str) -> ReportOut:
     x = db.get(ReportResult, result_id)
     if x is None:
         raise not_found("Result")
-    r, _, consent = _doctor_report(db, p, x.report_id, lock=True)
+    r, _, _, consent = _doctor_report(db, p, x.report_id, lock=True)
     if x.voided_at is not None:
         raise AppError(409, "already_voided", "This result was already voided")
     x.voided_at, x.voided_by, x.void_reason = _now(), p.user.id, reason.strip()
     _audit_report(db, r, p.user.id, "report.result_void", {"result_id": str(x.id), "reason": x.void_reason})
     db.commit()
-    return _report_out(db, r, doctor_view=True, via_consent=consent)
+    return report_out(db, r, doctor_view=True, via_consent=consent)
 
 
 def review(db: Session, p: Principal, report_id: uuid.UUID, data: ReviewIn) -> ReportOut:
-    r, doctor, consent = _doctor_report(db, p, report_id, lock=True)
+    r, doctor, _, consent = _doctor_report(db, p, report_id, lock=True)
     if r.error_marked_at is not None:
         raise AppError(409, "entered_in_error", "This report was marked as entered in error")
     if data.follow_up_consultation_id is not None:
@@ -768,11 +808,11 @@ def review(db: Session, p: Principal, report_id: uuid.UUID, data: ReviewIn) -> R
     )
     _audit_report(db, r, p.user.id, "report.review", {})
     db.commit()
-    return _report_out(db, r, doctor_view=True, via_consent=consent)
+    return report_out(db, r, doctor_view=True, via_consent=consent)
 
 
 def mark_error(db: Session, p: Principal, report_id: uuid.UUID, reason: str) -> ReportOut:
-    r, doctor, consent = _doctor_report(db, p, report_id, lock=True)
+    r, doctor, _, consent = _doctor_report(db, p, report_id, lock=True)
     if r.clinic_id not in _treating_clinics(db, doctor, r.patient_id):
         raise forbidden("Only the clinic that holds a report can mark it")
     if r.error_marked_at is not None:
@@ -780,7 +820,7 @@ def mark_error(db: Session, p: Principal, report_id: uuid.UUID, reason: str) -> 
     r.error_marked_at, r.error_marked_by, r.error_reason = _now(), p.user.id, reason.strip()
     _audit_report(db, r, p.user.id, "report.entered_in_error", {"reason": r.error_reason})
     db.commit()
-    return _report_out(db, r, doctor_view=True, via_consent=consent)
+    return report_out(db, r, doctor_view=True, via_consent=consent)
 
 
 # ---------------- patient ----------------
@@ -790,11 +830,15 @@ def patient_reports(db: Session, user: User, patient_id: uuid.UUID) -> list[Repo
     patient = patients.get_own(db, user, patient_id)
     rows = db.scalars(
         select(Report)
-        .where(Report.patient_id == patient.id, Report.error_marked_at.is_(None))
+        .where(
+            Report.patient_id == patient.id,
+            Report.error_marked_at.is_(None),
+            Report.withdrawn_at.is_(None),
+        )
         .order_by(Report.report_date.desc(), Report.created_at.desc())
         .limit(200)
     )
-    return [_report_out(db, r, doctor_view=False, via_consent=False) for r in rows]
+    return [report_out(db, r, doctor_view=False, via_consent=False) for r in rows]
 
 
 def patient_orders(db: Session, user: User, patient_id: uuid.UUID) -> list[PatientOrder]:
@@ -826,7 +870,12 @@ def patient_file(db: Session, user: User, report_id: uuid.UUID) -> tuple[bytes, 
     r = db.scalar(
         select(Report)
         .join(Patient, Patient.id == Report.patient_id)
-        .where(Report.id == report_id, Patient.owner_user_id == user.id, Report.error_marked_at.is_(None))
+        .where(
+            Report.id == report_id,
+            Patient.owner_user_id == user.id,
+            Report.error_marked_at.is_(None),
+            Report.withdrawn_at.is_(None),
+        )
     )
     if r is None:
         raise not_found("Report")

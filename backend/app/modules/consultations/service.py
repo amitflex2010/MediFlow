@@ -13,7 +13,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal
@@ -535,20 +535,45 @@ def _vitals_out(db: Session, v: Vitals, via_consent: bool) -> VitalsOut:
 
 
 def _visible(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID, model: Any):
-    """Rows the clinic may see: its own, plus other clinics' while the patient's consent is active."""
-    q = select(model).where(model.patient_id == patient_id)
-    if records.active_consent(db, patient_id, clinic_id) is None:
-        q = q.where(model.clinic_id == clinic_id)
-    return q
+    """Rows the clinic may see: its own, plus other clinics' of the types the patient shares."""
+    shared = records.shared_types(db, patient_id, clinic_id)
+    own = model.clinic_id == clinic_id
+    if model is ClinicalItem:
+        kinds = [k for k, t in records.TYPE_OF_KIND.items() if t in shared]
+        visible = or_(own, model.kind.in_(kinds))
+    else:
+        visible = or_(own, true()) if "vitals" in shared else own
+    return select(model).where(model.patient_id == patient_id, visible)
+
+
+def _audit_read(db: Session, p: Principal, a: Appointment, what: str, rows: list[Any]) -> None:
+    audit.record(
+        db,
+        action="records.view",
+        resource_type="patient",
+        resource_id=a.patient_id,
+        actor_user_id=p.user.id,
+        tenant_id=a.tenant_id,
+        details={
+            "what": what,
+            "clinic_id": str(a.clinic_id),
+            "consent_used": any(r.clinic_id != a.clinic_id for r in rows),
+        },
+    )
+    db.commit()
 
 
 def list_vitals(db: Session, p: Principal, appointment_id: uuid.UUID) -> list[VitalsOut]:
     doctor = _doctor(db, p, write=False)
     a = _appointment(db, p, doctor, appointment_id)
-    rows = db.scalars(
-        _visible(db, a.patient_id, a.clinic_id, Vitals).order_by(Vitals.measured_at.desc()).limit(50)
+    rows = list(
+        db.scalars(
+            _visible(db, a.patient_id, a.clinic_id, Vitals).order_by(Vitals.measured_at.desc()).limit(50)
+        )
     )
-    return [_vitals_out(db, v, v.clinic_id != a.clinic_id) for v in rows]
+    out = [_vitals_out(db, v, v.clinic_id != a.clinic_id) for v in rows]
+    _audit_read(db, p, a, "vitals", rows)
+    return out
 
 
 # ---------------- allergies, conditions, medications ----------------
@@ -623,8 +648,10 @@ def list_items(db: Session, p: Principal, appointment_id: uuid.UUID, include_ina
     q = _visible(db, a.patient_id, a.clinic_id, ClinicalItem)
     if not include_inactive:
         q = q.where(ClinicalItem.status == "active")
-    rows = db.scalars(q.order_by(ClinicalItem.kind, ClinicalItem.created_at.desc()))
-    return [_item_out(db, i, i.clinic_id != a.clinic_id) for i in rows]
+    rows = list(db.scalars(q.order_by(ClinicalItem.kind, ClinicalItem.created_at.desc())))
+    out = [_item_out(db, i, i.clinic_id != a.clinic_id) for i in rows]
+    _audit_read(db, p, a, "allergies, conditions and medications", rows)
+    return out
 
 
 def resolve_item(

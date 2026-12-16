@@ -14,7 +14,7 @@ interface Consult {
   medications_reviewed_at: string | null; finalized_at: string | null; updated_at: string
   diagnoses: Dx[]; addenda: Addendum[]; revisions: { revision: number; kind: string; author_name: string | null; created_at: string }[]
 }
-interface Item { id: string; kind: 'allergy' | 'condition' | 'medication'; name: string; detail: string | null; clinic_name: string; via_consent: boolean; recorded_by_name: string | null }
+interface Item { id: string; kind: 'allergy' | 'condition' | 'medication' | 'procedure' | 'vaccination'; name: string; detail: string | null; clinic_name: string; via_consent: boolean; recorded_by_name: string | null }
 interface Vital { id: string; measured_at: string; source: string; clinic_name: string; via_consent: boolean; bp_systolic: number | null; bp_diastolic: number | null; pulse: number | null; temperature_c: number | null; height_cm: number | null; weight_kg: number | null; bmi: number | null; respiratory_rate: number | null; spo2: number | null }
 interface Cat { id: string; code: string; name: string }
 type Form = { chief_complaint: string; symptoms: string; symptom_duration: string; history: string; examination: string; assessment: string; plan: string; notes: string }
@@ -189,7 +189,7 @@ function ItemsPanel({ id, ro, reviewed, ro2, onReviewed }: { id: string; ro: boo
   const close = async (i: Item, resolution: string) => {
     try { await post(`/appointments/${id}/clinical-items/${i.id}/resolve`, { status: 'resolved', resolution }); setClosing(null); load() } catch (e) { setErr((e as Error).message); setClosing(null) }
   }
-  const groups: [Item['kind'], string][] = [['allergy', 'Allergies and adverse reactions'], ['condition', 'Existing conditions'], ['medication', 'Current medications']]
+  const groups: [Item['kind'], string][] = [['allergy', 'Allergies and adverse reactions'], ['condition', 'Existing conditions'], ['medication', 'Current medications'], ['procedure', 'Surgeries and procedures'], ['vaccination', 'Vaccinations']]
   return (
     <section aria-label="Allergies, conditions and medications"><h2>Allergies, conditions and medications</h2>
       {err && <Alert kind="error">{err}</Alert>}
@@ -200,7 +200,7 @@ function ItemsPanel({ id, ro, reviewed, ro2, onReviewed }: { id: string; ro: boo
         </div>))}
       {!ro && (
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'end' }}>
-          <div><label htmlFor="ci-kind">Type</label><br /><select id="ci-kind" value={kind} onChange={(e) => setKind(e.target.value as Item['kind'])}><option value="allergy">Allergy</option><option value="condition">Condition</option><option value="medication">Medication</option></select></div>
+          <div><label htmlFor="ci-kind">Type</label><br /><select id="ci-kind" value={kind} onChange={(e) => setKind(e.target.value as Item['kind'])}><option value="allergy">Allergy</option><option value="condition">Condition</option><option value="medication">Medication</option><option value="procedure">Surgery or procedure</option><option value="vaccination">Vaccination</option></select></div>
           <FormField id="ci-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} />
           <FormField id="ci-detail" label="Reaction, dose or detail" value={detail} onChange={(e) => setDetail(e.target.value)} />
           <div style={{ marginBottom: '1rem' }}><Button variant="secondary" disabled={name.trim().length < 2} onClick={add}>Add</Button></div>

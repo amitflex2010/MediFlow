@@ -74,6 +74,8 @@ def _consent_out(c: RecordConsent, clinic: Clinic) -> ConsentOut:
         expires_at=c.expires_at,
         revoked_at=c.revoked_at,
         active=_is_active(c),
+        purpose=c.purpose,
+        record_types=c.record_types,
     )
 
 
@@ -99,6 +101,9 @@ def grant_consent(db: Session, user: User, patient_id: uuid.UUID, data: ConsentI
         granted_by=user.id,
         expires_at=data.expires_at,
         note=data.note,
+        purpose=data.purpose.strip(),
+        # allergies are always shared: prescription warnings depend on them
+        record_types=sorted({*data.record_types, "allergies"}) if data.record_types else None,
     )
     db.add(row)
     db.flush()
@@ -112,6 +117,8 @@ def grant_consent(db: Session, user: User, patient_id: uuid.UUID, data: ConsentI
         details={
             "clinic_id": str(clinic.id),
             "expires_at": data.expires_at.isoformat() if data.expires_at else None,
+            "record_types": row.record_types,
+            "purpose": row.purpose,
         },
     )
     db.commit()
@@ -164,6 +171,32 @@ def active_consent(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID) -> 
     return rows[0] if rows else None
 
 
+def shared_types(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID) -> frozenset[str]:
+    """Record types other clinics' data may be shown in at this clinic. Empty without consent."""
+    consent = active_consent(db, patient_id, clinic_id)
+    if consent is None:
+        return frozenset()
+    return frozenset(consent.record_types or RECORD_TYPES)
+
+
+def type_of(entry: ChartEntry) -> str:
+    return TYPE_OF_KIND[entry.kind]
+
+
+def visible_entries(db: Session, patient_id: uuid.UUID, clinic_id: uuid.UUID) -> list[ChartEntry]:
+    """Everything a doctor at this clinic may see, newest first."""
+    shared = shared_types(db, patient_id, clinic_id)
+    entries: list[ChartEntry] = []
+    for provider in PROVIDERS:
+        for held_by, entry in provider(db, patient_id):
+            if held_by == clinic_id:
+                entries.append(entry)
+            elif type_of(entry) in shared:
+                entries.append(entry.model_copy(update={"via_consent": True}))
+    entries.sort(key=lambda e: e.occurred_at, reverse=True)
+    return entries
+
+
 # ---------------- chart providers ----------------
 # Each later clinical module (consultations, prescriptions, reports, vitals) registers a provider that returns
 # entries tagged with the clinic that holds them. The chart decides, per entry, whether the doctor may see it.
@@ -196,6 +229,7 @@ def _visits(db: Session, patient_id: uuid.UUID) -> list[tuple[uuid.UUID, ChartEn
                     source=Source(type="clinic", label=clinic.name, clinic_id=clinic.id, organisation=org),
                     author=Author(user_id=doctor_user, name=doctor_name),
                     via_consent=False,
+                    appointment_id=a.id,
                 ),
             )
         )
@@ -221,8 +255,14 @@ SECTIONS = (
     ("medications", "Current medications", "medication"),
     ("prescriptions", "Previous prescriptions", "prescription"),
     ("reports", "Lab and diagnostic reports", "report"),
+    ("documents", "Documents uploaded by the patient", "document"),
+    ("procedures", "Surgeries and procedures", "procedure"),
+    ("vaccinations", "Vaccinations", "vaccination"),
     ("vitals", "Vitals and measurements", "vitals"),
 )
+
+RECORD_TYPES = tuple(k for k, _, _ in SECTIONS)
+TYPE_OF_KIND = {kind: key for key, _, kind in SECTIONS}
 
 
 # ---------------- opening a chart ----------------
@@ -266,6 +306,14 @@ def _appointment_for(
             409, "chart_unavailable", "The chart opens for confirmed, active or completed appointments"
         )
     return a
+
+
+def require_appointment(db: Session, p: Principal, appointment_id: uuid.UUID) -> Appointment:
+    """The treating doctor's own appointment at a clinic where they are still active."""
+    doctor = _own_doctor(db, p)
+    appt = _appointment_for(db, doctor, p, appointment_id)
+    _require_active_at(db, doctor, appt.clinic_id)
+    return appt
 
 
 def open_for_appointment(db: Session, p: Principal, appointment_id: uuid.UUID) -> ChartOut:
@@ -313,18 +361,20 @@ def _build(
         raise not_found("Patient")
     consent = active_consent(db, patient_id, clinic_id)
 
-    entries: list[ChartEntry] = []
-    for provider in PROVIDERS:
-        for held_by, entry in provider(db, patient_id):
-            if held_by == clinic_id:
-                entries.append(entry)
-            elif consent is not None:
-                entries.append(entry.model_copy(update={"via_consent": True}))
-    entries.sort(key=lambda e: e.occurred_at, reverse=True)
+    entries = [e for e in visible_entries(db, patient_id, clinic_id) if e.current]
 
+    shared = shared_types(db, patient_id, clinic_id)
     sections = [
         *[
-            Section(key=k, title=t, available=True, entries=[e for e in entries if e.kind == kind])
+            Section(
+                key=k,
+                title=t,
+                available=True,
+                entries=[e for e in entries if e.kind == kind],
+                note="Not shared by the patient: other clinics' entries are left out"
+                if consent is not None and k not in shared
+                else None,
+            )
             for k, t, kind in SECTIONS
         ],
         *[Section(key=k, title=t, available=False, note="Not recorded yet") for k, t in PENDING_SECTIONS],
