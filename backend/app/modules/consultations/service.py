@@ -112,6 +112,11 @@ def _consultation(db: Session, appointment_id: uuid.UUID, lock: bool = False) ->
     return db.scalar(q)
 
 
+def one_at_a_time(db: Session, appointment_id: uuid.UUID) -> None:
+    """Holds the visit until commit, so a second request sees what the first one created."""
+    db.execute(select(Appointment.id).where(Appointment.id == appointment_id).with_for_update(key_share=True))
+
+
 def _require_in_consultation(a: Appointment) -> None:
     if a.status != "in_consultation":
         raise AppError(409, "not_in_consultation", "Start the consultation on the appointment first")
@@ -228,6 +233,7 @@ def start(db: Session, p: Principal, appointment_id: uuid.UUID) -> ConsultationO
     """Opens (or returns) the consultation for an appointment that is in consultation."""
     doctor = _doctor(db, p, write=True)
     a = _appointment(db, p, doctor, appointment_id)
+    one_at_a_time(db, a.id)
     c = _consultation(db, a.id)
     if c is None:
         _require_in_consultation(a)

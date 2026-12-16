@@ -1,6 +1,6 @@
 # Known issues and limits
 
-As of 2026-12-16. "Before go-live" items need a decision or action before real patients.
+As of 2026-12-17. "Before go-live" items need a decision or action before real patients.
 
 ## Before go-live
 | # | Issue | What to do |
@@ -30,3 +30,4 @@ As of 2026-12-16. "Before go-live" items need a decision or action before real p
 | 15 | The browser tab title is "MediFlow" on every page |
 | 16 | Checked in Chrome only; not in Safari, Firefox or on a physical phone, and not with a screen reader |
 | 17 | The platform administrator's Tenants page was not included in the phone check |
+| 18 | An allergy or other history item sent twice at the same instant is recorded twice; mark the extra one as entered in error |

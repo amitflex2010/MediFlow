@@ -29,6 +29,7 @@ from app.modules.appointments.models import Appointment
 from app.modules.appointments.service import REF_ALPHABET
 from app.modules.audit import service as audit
 from app.modules.consultations.models import ClinicalItem, Consultation
+from app.modules.consultations.service import one_at_a_time
 from app.modules.doctors.models import DoctorClinic, DoctorProfile
 from app.modules.identity.models import User
 from app.modules.notifications import service as notify
@@ -410,6 +411,7 @@ def create(db: Session, p: Principal, appointment_id: uuid.UUID) -> Prescription
         raise AppError(
             409, "not_in_consultation", "Prescriptions are written during or after the consultation"
         )
+    one_at_a_time(db, a.id)
     c = db.scalar(select(Consultation).where(Consultation.appointment_id == a.id))
     if c is None:
         raise AppError(409, "no_consultation", "Open the consultation first; a prescription belongs to it")
