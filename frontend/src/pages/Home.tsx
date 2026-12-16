@@ -1,7 +1,9 @@
 import { useAuth } from '../lib/auth'
+import { PatientHome } from './PatientHome'
 
 export function Home() {
   const { me, role } = useAuth()
+  if (me && role === 'patient') return <PatientHome />
   return (
     <>
       <h1>Welcome{me ? `, ${me.full_name}` : ' to MediFlow'}</h1>

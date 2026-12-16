@@ -22,7 +22,7 @@ ACTIONS = {
 
 
 def history(db: Session, user: User, patient_id: uuid.UUID) -> list[AccessEntry]:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     rows = db.execute(
         select(AuditEvent, User.full_name)
         .join(User, User.id == AuditEvent.actor_user_id)

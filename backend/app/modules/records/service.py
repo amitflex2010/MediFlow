@@ -80,7 +80,7 @@ def _consent_out(c: RecordConsent, clinic: Clinic) -> ConsentOut:
 
 
 def grant_consent(db: Session, user: User, patient_id: uuid.UUID, data: ConsentIn) -> ConsentOut:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     clinic = db.scalar(select(Clinic).where(Clinic.id == data.clinic_id, Clinic.status == "active"))
     tenant = db.get(Tenant, clinic.tenant_id) if clinic else None
     if clinic is None or tenant is None or tenant.status != "active":

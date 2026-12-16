@@ -87,6 +87,7 @@ def owner_out(p: Patient) -> PatientOut:
         email_verified=p.email_verified_at is not None,
         is_minor=age_on(p.date_of_birth) < 18,
         profile_complete=_complete(p),
+        records_open=records_open(p),
     )
 
 
@@ -198,6 +199,28 @@ def get_own(db: Session, user: User, patient_id: uuid.UUID) -> Patient:
     return p
 
 
+def records_open(p: Patient) -> bool:
+    """Whether the account owner may still see this profile's medical records. A child's records
+    close to the parent at 18; booking for them stays possible."""
+    return not (p.relationship == "child" and age_on(p.date_of_birth) >= 18)
+
+
+def ensure_records(p: Patient) -> Patient:
+    if not records_open(p):
+        raise AppError(
+            403,
+            "adult_dependant",
+            "This person is now an adult, so their medical records are no longer shown here. "
+            "They can get them from the clinic.",
+        )
+    return p
+
+
+def get_records(db: Session, user: User, patient_id: uuid.UUID) -> Patient:
+    """An own profile whose medical records the account may use."""
+    return ensure_records(get_own(db, user, patient_id))
+
+
 def _dup_error_for_patient_side(cands: list[matching.Candidate], user: User, confirm: bool) -> None:
     """Never reveal other accounts' profiles to a patient; own profiles may be named."""
     for c in cands:
@@ -248,6 +271,8 @@ def add_dependent(db: Session, user: User, data: DependentCreate) -> Patient:
 def update_own(db: Session, user: User, patient_id: uuid.UUID, data: PatientUpdate) -> Patient:
     p = get_own(db, user, patient_id)
     changes = data.model_dump(exclude_unset=True, mode="json")
+    if data.date_of_birth and data.date_of_birth != p.date_of_birth:
+        ensure_records(p)  # otherwise a younger birth date would reopen a grown child's records
     _apply(p, changes)
     audit.record(
         db,

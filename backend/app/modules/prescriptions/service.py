@@ -856,6 +856,7 @@ def _patient_rx(db: Session, user: User, rx_id: uuid.UUID) -> Prescription:
     )
     if rx is None:
         raise not_found("Prescription")
+    patients.get_records(db, user, rx.patient_id)
     return rx
 
 
@@ -879,7 +880,7 @@ def _summary(db: Session, rx: Prescription) -> PrescriptionSummary:
 
 
 def list_for_patient(db: Session, user: User, patient_id: uuid.UUID) -> list[PrescriptionSummary]:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     rows = db.scalars(
         select(Prescription)
         .where(Prescription.patient_id == patient.id, Prescription.status.in_(("issued", "superseded")))

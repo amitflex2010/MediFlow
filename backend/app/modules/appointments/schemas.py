@@ -182,3 +182,13 @@ class NoteOut(BaseModel):
     author_name: str | None
     note: str
     created_at: datetime
+
+
+class FilterClinic(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class DiscoverFilters(BaseModel):
+    specializations: list[str]
+    clinics: list[FilterClinic]

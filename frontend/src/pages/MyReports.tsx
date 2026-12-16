@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { ClosedNote } from '../components/ClosedNote'
 import { CATEGORIES, ReportCard, ReportUpload, Select, type Report } from '../components/Reports'
 import { Alert, FormField, Loading, Table } from '../components/ui'
 import { useLoad } from '../lib/useLoad'
 
-interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
+interface Profile { id: string; first_name: string; last_name: string | null; relationship: string; records_open?: boolean }
 interface Order { id: string; reference: string; status: string; clinic_name: string; doctor_name: string; tests: string[]; created_at: string }
 interface Clinic { id: string; name: string }
 
@@ -21,7 +22,7 @@ export function MyReports() {
       {profiles.loading && !profiles.data ? <Loading /> : (
         <>
           <Select id="rep-profile" label="Profile" value={pid} onChange={setPick}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</Select>
-          {pid && <ForProfile key={pid} pid={pid} />}
+          {pid && (profiles.data?.find((p) => p.id === pid)?.records_open === false ? <ClosedNote /> : <ForProfile key={pid} pid={pid} />)}
         </>
       )}
     </>

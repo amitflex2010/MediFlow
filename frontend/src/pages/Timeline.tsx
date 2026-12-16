@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ClosedNote } from '../components/ClosedNote'
 import { Link, useParams } from 'react-router-dom'
 import { Select } from '../components/Reports'
 import { Alert, Button, FormField, Loading, Modal } from '../components/ui'
@@ -12,7 +13,7 @@ interface Entry {
 }
 interface Facet { id: string; name: string }
 interface Data { entries: Entry[]; total: number; clinics: Facet[]; doctors: Facet[]; not_shared: string[] }
-interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
+interface Profile { id: string; first_name: string; last_name: string | null; relationship: string; records_open?: boolean }
 
 const KINDS: Record<string, string> = {
   visit: 'Visit', consultation: 'Consultation', prescription: 'Prescription', report: 'Report', document: 'Patient upload', allergy: 'Allergy',
@@ -46,7 +47,7 @@ export function MyTimeline() {
           <Select id="tl-profile" label="Profile" value={pid} onChange={setPick}>
             {profiles.data?.map((p) => <option key={p.id} value={p.id}>{`${p.first_name} ${p.last_name ?? ''}`.trim()} ({p.relationship})</option>)}
           </Select>
-          {pid && <Events key={pid} path={`/me/patients/${pid}/timeline`} />}
+          {pid && (profiles.data?.find((p) => p.id === pid)?.records_open === false ? <ClosedNote /> : <Events key={pid} path={`/me/patients/${pid}/timeline`} />)}
         </>
       )}
     </>

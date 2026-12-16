@@ -46,7 +46,7 @@ export function Table<T>({ columns, rows, rowKey, empty }: { columns: { header: 
   return (
     <table className={s.table}>
       <thead><tr>{columns.map((c) => <th key={c.header} scope="col">{c.header}</th>)}</tr></thead>
-      <tbody>{rows.map((r) => <tr key={rowKey(r)}>{columns.map((c) => <td key={c.header}>{c.cell(r)}</td>)}</tr>)}</tbody>
+      <tbody>{rows.map((r) => <tr key={rowKey(r)}>{columns.map((c) => <td key={c.header} data-label={c.header}>{c.cell(r)}</td>)}</tr>)}</tbody>
     </table>
   )
 }

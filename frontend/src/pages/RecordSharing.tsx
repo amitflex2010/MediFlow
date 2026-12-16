@@ -4,7 +4,7 @@ import { del, post } from '../lib/api'
 import { RECORD_TYPES, typeLabel } from '../lib/recordTypes'
 import { useLoad } from '../lib/useLoad'
 
-interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
+interface Profile { id: string; first_name: string; last_name: string | null; relationship: string; records_open?: boolean }
 interface Clinic { id: string; name: string; city: string | null }
 interface Consent { id: string; clinic_id: string; clinic_name: string; city: string | null; created_at: string; expires_at: string | null; revoked_at: string | null; active: boolean; purpose: string | null; record_types: string[] | null }
 interface Access { at: string; who: string; clinic: string | null; action: string }
@@ -26,15 +26,15 @@ export function RecordSharing() {
         <>
           <label htmlFor="rs-profile"><strong>Profile</strong></label><br />
           <select id="rs-profile" value={pid} onChange={(e) => setPick(e.target.value)}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select>
-          {pid && <Consents key={pid} pid={pid} />}
-          {pid && <AccessHistory key={`a-${pid}`} pid={pid} />}
+          {pid && <Consents key={pid} pid={pid} closed={profiles.data?.find((p) => p.id === pid)?.records_open === false} />}
+          {pid && !(profiles.data?.find((p) => p.id === pid)?.records_open === false) && <AccessHistory key={`a-${pid}`} pid={pid} />}
         </>
       )}
     </>
   )
 }
 
-function Consents({ pid }: { pid: string }) {
+function Consents({ pid, closed }: { pid: string; closed: boolean }) {
   const list = useLoad<Consent[]>(`/me/patients/${pid}/consents`)
   const clinics = useLoad<Clinic[]>('/clinic-directory')
   const [clinic, setClinic] = useState('')
@@ -50,6 +50,7 @@ function Consents({ pid }: { pid: string }) {
     <section aria-label="Sharing">
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
+      {closed ? <Alert kind="info">This person is now an adult. Nothing new can be shared from this account, but you can still stop an existing share.</Alert> : <>
       <h2>Share with a clinic</h2>
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'end', flexWrap: 'wrap' }}>
         <div><label htmlFor="rs-clinic">Clinic</label><br />
@@ -67,6 +68,7 @@ function Consents({ pid }: { pid: string }) {
         <p><small>Allergies are always included, so that a doctor is warned before prescribing something you react to. Leaving other things out means the doctor may miss something relevant.</small></p>
       </fieldset>
       <Button disabled={!clinic || purpose.trim().length < 3} onClick={grant}>Allow access</Button>
+      </>}
       <h2>Current and past permissions</h2>
       <Table rows={rows} rowKey={(c) => c.id} empty="You have not shared your records with any clinic" columns={[
         { header: 'Clinic', cell: (c) => `${c.clinic_name}${c.city ? `, ${c.city}` : ''}` },
