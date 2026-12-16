@@ -1,0 +1,140 @@
+# One server. See docs/deployment.md.
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+name: mediflow-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+x-app: &app
+  <<: *service
+  build: ./backend
+  image: mediflow-prod-backend
+  user: "10001"
+  environment:
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://mediflow:${POSTGRES_PASSWORD:?set it in .env.prod}@db:5432/mediflow
+    JWT_SECRET: ${JWT_SECRET:?set it in .env.prod}
+    APP_URL: ${APP_URL:?set it in .env.prod}
+    COOKIE_SECURE: "true"
+    CORS_ORIGINS: "[]"
+    SMTP_HOST: ${SMTP_HOST:?set it in .env.prod}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    SMTP_FROM: ${SMTP_FROM:?set it in .env.prod}
+    ALERT_EMAIL: ${ALERT_EMAIL:?set it in .env.prod}
+    STORAGE_DIR: /data/uploads
+    STATE_DIR: /state
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.2-sol}
+  volumes: ["uploads:/data/uploads", "state:/state"]
+
+x-pg: &pg
+  PGHOST: db
+  PGUSER: mediflow
+  PGDATABASE: mediflow
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set it in .env.prod}
+
+services:
+  db:
+    <<: *service
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mediflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env.prod}
+      POSTGRES_DB: mediflow
+    volumes: [pgdata:/var/lib/postgresql/data]  # no published port: only the other containers reach it
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *app
+    # the web server's address is the only one trusted to say who the caller is
+    command: >
+      sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+      --proxy-headers --forwarded-allow-ips ${WEB_IP:-172.30.250.200}"
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *app
+    command: python -m app.worker
+    depends_on:
+      backend: { condition: service_healthy }
+
+  monitor:
+    <<: *app
+    command: python -m app.monitor
+    depends_on:
+      backend: { condition: service_healthy }
+
+  web:
+    <<: *service
+    build: { context: ./frontend, dockerfile: Dockerfile.prod }
+    image: mediflow-prod-web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set it in .env.prod}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # certificates
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: ${WEB_IP:-172.30.250.200}
+    depends_on: [backend]
+
+  backup:
+    <<: *service
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/deploy/backup.sh"]
+    command: loop
+    environment:
+      <<: *pg
+      KEEP_DAYS: ${KEEP_DAYS:-14}
+    volumes:
+      - ./deploy:/deploy:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - uploads:/data/uploads:ro
+      - state:/state
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # run by hand only, with the application stopped
+  restore:
+    profiles: [restore]
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/deploy/restore.sh"]
+    environment:
+      <<: *pg
+      CONFIRM: ${CONFIRM:-}
+    volumes:
+      - ./deploy:/deploy:ro
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+      - uploads:/data/uploads
+    depends_on:
+      db: { condition: service_healthy }
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SUBNET:-172.30.250.0/24}
+          ip_range: ${IP_RANGE:-172.30.250.0/25}  # keeps the web server's address free
+
+volumes:
+  pgdata:
+  uploads:
+  state:
+  caddy_data:
+  caddy_config:

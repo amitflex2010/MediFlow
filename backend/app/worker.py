@@ -3,6 +3,7 @@
 import logging
 import time
 
+from app.core import state
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db import models  # noqa: F401  (registers every table)
@@ -21,6 +22,7 @@ def main() -> None:
         try:
             with SessionLocal() as db:
                 sent = tick(db, transport)
+            state.beat("worker")  # only after a pass that worked
             if sent:
                 log.info("sent %d notifications", sent)
         except Exception:

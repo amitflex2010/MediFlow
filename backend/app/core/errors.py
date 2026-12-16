@@ -5,6 +5,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core import state
+
 log = logging.getLogger(__name__)
 
 
@@ -48,4 +50,5 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
         log.exception("unhandled error")
+        state.record_error()
         return JSONResponse(status_code=500, content=_body("internal_error", "Internal server error"))
