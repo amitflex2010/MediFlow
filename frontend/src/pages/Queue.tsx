@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Loading, Table } from '../components/ui'
+import { Alert, Button, EmptyState, Loading, Table } from '../components/ui'
 import { ReasonDialog } from '../components/ReasonDialog'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -41,10 +41,10 @@ export function QueuePage() {
       <h1>Queue {q.data ? `— ${q.data.day}` : ''}</h1>
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || q.error) && <Alert kind="error">{err || q.error}</Alert>}
-      {q.data?.doctors.length === 0 && <p>No appointments today.</p>}
+      {q.data?.doctors.length === 0 && <EmptyState title="No appointments today." />}
       {q.data?.doctors.map((d) => (
-        <section key={`${d.clinic_id}-${d.doctor_id}`} aria-label={`Queue for ${d.doctor_name}`} style={{ marginBottom: '2rem' }}>
-          <h2>{d.doctor_name} <small style={{ fontWeight: 'normal' }}>({d.clinic_name})</small></h2>
+        <section key={`${d.clinic_id}-${d.doctor_id}`} aria-label={`Queue for ${d.doctor_name}`} className="panel">
+          <h2>{d.doctor_name} <small className="muted" style={{ fontWeight: 'normal' }}>({d.clinic_name})</small></h2>
           <p>
             {d.waiting.length} waiting · {d.in_consultation.length} in consultation · {d.completed_today} done · {d.still_expected} still expected{' '}
             <Button onClick={() => callNext(d)} disabled={d.waiting.length === 0}>Call next</Button>

@@ -46,15 +46,19 @@ export function Patients() {
     <>
       <h1>Patients</h1>
       {msg && <Alert kind="success">{msg}</Alert>}
-      <div style={{ marginBottom: '1rem' }}>
+      <div className="toolbar">
+      <div>
         <label htmlFor="clinic-select"><strong>Clinic</strong></label>{' '}
         <select id="clinic-select" value={clinicId} onChange={(e) => { setClinicId(e.target.value); setHits(null) }}>
           {clinics.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
-      <form onSubmit={search} style={{ display: 'flex', gap: '.5rem', alignItems: 'end' }}>
+      </div>
+      <form onSubmit={search} className="toolbar">
+        <div style={{ flex: '1 1 16rem' }}>
         <FormField id="q" label="Search by name, patient ID, clinic number or mobile (6+ digits)" value={q} onChange={(e) => setQ(e.target.value)} minLength={3} required />
-        <div style={{ marginBottom: '1rem' }}><Button type="submit" disabled={!clinicId}>Search</Button></div>
+        </div>
+        <div><Button type="submit" disabled={!clinicId}>Search</Button></div>
       </form>
       {can('patient:register') && (
         <p>
@@ -66,7 +70,7 @@ export function Patients() {
       {hits && (
         <Table rows={hits} rowKey={(h) => h.id} empty="No matching patients at this clinic" columns={[
           { header: 'Clinic no.', cell: (h) => h.clinic_patient_number },
-          { header: 'Name', cell: (h) => <button onClick={() => open(h)} style={{ all: 'unset', cursor: 'pointer', color: 'var(--c-primary)', textDecoration: 'underline' }}>{h.name}</button> },
+          { header: 'Name', cell: (h) => <button type="button" className="linklike" onClick={() => open(h)}>{h.name}</button> },
           { header: 'Age', cell: (h) => h.age },
           { header: 'Gender', cell: (h) => h.gender },
           { header: 'Mobile', cell: (h) => h.mobile_masked ?? '—' },

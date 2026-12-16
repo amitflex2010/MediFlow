@@ -1,8 +1,15 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Children, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { buttonIcon } from '../lib/buttonIcon'
+import { EmptyArt } from './art'
+import { Icon, type IconName } from './icons'
 import s from './ui.module.css'
 
-export function Button({ variant, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' }) {
-  return <button {...p} className={`${s.btn} ${variant ? s.secondary : ''} ${className ?? ''}`} />
+export const buttonClass = (variant?: 'secondary') => `${s.btn} ${variant ? s.secondary : ''}`
+
+export function Button({ variant, className, icon, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary'; icon?: IconName }) {
+  const label = Children.toArray(children).filter((c) => typeof c === 'string' || typeof c === 'number').join('')
+  const picture = icon ?? buttonIcon(label)
+  return <button {...p} className={`${buttonClass(variant)} ${className ?? ''}`}>{picture && <Icon name={picture} size={16} />}{children}</button>
 }
 
 export function FormField({ label, id, error, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; id: string; error?: string }) {
@@ -25,7 +32,7 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
-  return <div className={s.empty}><strong>{title}</strong>{hint && <p>{hint}</p>}</div>
+  return <div className={s.empty}><EmptyArt /><strong>{title}</strong>{hint && <p>{hint}</p>}</div>
 }
 
 // a native dialog: the browser keeps Tab inside it, closes it on Escape and hides the page behind
@@ -57,4 +64,9 @@ export function Table<T>({ columns, rows, rowKey, empty }: { columns: { header: 
       <tbody>{rows.map((r) => <tr key={rowKey(r)}>{columns.map((c) => <td key={c.header} data-label={c.header}>{c.cell(r)}</td>)}</tr>)}</tbody>
     </table>
   )
+}
+
+/** A status as a dot and a word, so it never depends on colour alone. */
+export function Status({ value }: { value: string }) {
+  return <span className={`status ${value}`}>{value.replaceAll('_', ' ')}</span>
 }
