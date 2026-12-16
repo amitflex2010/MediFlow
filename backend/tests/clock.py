@@ -11,6 +11,7 @@ Both clocks move together: Python's `datetime` and `date`, and the test database
 To run the suite as though it were some other moment: TEST_CLOCK=22:30 (India time, the nearest one).
 """
 
+import math
 import os
 import sys
 from datetime import UTC, date, datetime, timedelta
@@ -37,7 +38,9 @@ def _nearest(now: datetime, hhmm: str) -> datetime:
 def _offset() -> timedelta:
     now = datetime.now(UTC)
     pretend = os.environ.get("TEST_CLOCK")
-    return (_nearest(now, pretend) if pretend else safe(now)) - now
+    shift = (_nearest(now, pretend) if pretend else safe(now)) - now
+    # whole seconds, so the database can be moved by exactly the same amount; rounded up to stay in the window
+    return timedelta(seconds=math.ceil(shift.total_seconds()))
 
 
 OFFSET = _offset()  # one value for the whole run, so Python and the database agree

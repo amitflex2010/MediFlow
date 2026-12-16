@@ -45,3 +45,10 @@ def test_the_database_reads_the_same_clock(db):
         )
     ).scalar()
     assert bound > 0
+
+
+def test_python_and_the_database_are_moved_by_exactly_the_same_amount():
+    # any fraction kept by one and not the other leaves "expires now" rows still in the app's future
+    seconds = clock.OFFSET.total_seconds()
+    assert seconds == int(seconds)
+    assert clock.database_options().endswith(f"testclock.offset={int(seconds)}s")
