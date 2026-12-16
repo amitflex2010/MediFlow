@@ -4,6 +4,7 @@ import { Alert, Button, FormField, Loading, Modal, Table } from '../components/u
 import { SlotPicker, type Slot } from '../components/SlotPicker'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { ProfileSelect, type Profile } from '../components/ProfileSelect'
 import { useLoad } from '../lib/useLoad'
 
 export interface Appt {
@@ -28,11 +29,14 @@ export function Appointments() {
   const isPatient = can('appointment:self')
   const clinics = useLoad<Clinic[]>('/clinics', !isPatient)
   const [f, setF] = useState({ clinic_id: '', status: '', date: '', when: isPatient ? 'upcoming' : '' })
+  const profiles = useLoad<Profile[]>('/me/patients', isPatient)
+  const [who, setWho] = useState('')
   const qs = new URLSearchParams()
   if (f.clinic_id) qs.set('clinic_id', f.clinic_id)
   if (f.status) qs.set('status', f.status)
   if (f.date) { qs.set('from_date', f.date); qs.set('to_date', f.date) }
   if (f.when) qs.set('when', f.when)
+  if (who) qs.set('patient_id', who)
   const list = useLoad<Appt[]>(`/appointments?${qs}`)
   const [open, setOpen] = useState<Detail | null>(null)
   const [ask, setAsk] = useState<{ appt: Appt; kind: 'cancelled' | 'reschedule'; reverse?: boolean } | null>(null)
@@ -62,6 +66,7 @@ export function Appointments() {
       {msg && <Alert kind="success">{msg}</Alert>}
       {(err || list.error) && <Alert kind="error">{err || list.error}</Alert>}
       <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '1rem' }}>
+        {isPatient && <ProfileSelect profiles={profiles.data ?? []} value={who} onChange={setWho} all="Everyone" />}
         {!isPatient && (
           <div><label htmlFor="f-clinic">Clinic</label><br />
             <select id="f-clinic" value={f.clinic_id} onChange={(e) => setF({ ...f, clinic_id: e.target.value })}>

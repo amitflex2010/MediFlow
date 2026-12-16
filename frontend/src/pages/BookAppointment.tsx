@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, FormField, Loading, Table } from '../components/ui'
+import { Alert, Button, FormField, Loading, Modal, Table } from '../components/ui'
 import { SlotPicker, type Slot } from '../components/SlotPicker'
 import { post } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
 
 interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
 interface DClinic { clinic_id: string; clinic_name: string; city: string | null; consultation_fee: string; consultation_types: string[]; requires_approval: boolean }
-interface Doc { id: string; full_name: string; specializations: string[]; experience_years: number | null; qualifications: { degree: string }[]; clinics: DClinic[] }
+interface Doc { id: string; full_name: string; specializations: string[]; experience_years: number | null; qualifications: { degree: string }[]; bio: string | null; clinics: DClinic[] }
 interface Booked { reference: string; status: string; start_at: string; clinic_name: string; doctor_name: string }
 
 /** Patient booking journey: who is it for, which doctor, which slot, why. */
@@ -16,7 +16,13 @@ export function BookAppointment() {
   const [q, setQ] = useState('')
   const [city, setCity] = useState('')
   const [applied, setApplied] = useState('')
-  const docs = useLoad<Doc[]>(`/discover/doctors${applied}`)
+  const [spec, setSpec] = useState('')
+  const [at, setAt] = useState('')
+  const filters = useLoad<{ specializations: string[]; clinics: { id: string; name: string }[] }>('/discover/filters')
+  const query = new URLSearchParams(applied)
+  if (spec) query.set('specialization', spec)
+  if (at) query.set('clinic_id', at)
+  const docs = useLoad<Doc[]>(`/discover/doctors?${query}`)
   const [patient, setPatient] = useState('')
   const [doc, setDoc] = useState<Doc | null>(null)
   const [clinicId, setClinicId] = useState('')
@@ -27,13 +33,14 @@ export function BookAppointment() {
   const [err, setErr] = useState('')
   const [done, setDone] = useState<Booked | null>(null)
   const [busy, setBusy] = useState(false)
+  const [profile, setProfile] = useState<Doc | null>(null)
 
   const search = (e: FormEvent) => {
     e.preventDefault()
     const p = new URLSearchParams()
     if (q) p.set('q', q)
     if (city) p.set('city', city)
-    setApplied(p.toString() ? `?${p}` : '')
+    setApplied(p.toString())
   }
   const choose = (d: Doc, c: DClinic) => { setDoc(d); setClinicId(c.clinic_id); setCtype(c.consultation_types[0] ?? 'in_person'); setSlot(null); setErr('') }
   const clinic = doc?.clinics.find((c) => c.clinic_id === clinicId)
@@ -70,10 +77,14 @@ export function BookAppointment() {
             <FormField id="bk-q" label="Doctor name" value={q} onChange={(e) => setQ(e.target.value)} />
             <FormField id="bk-city" label="City" value={city} onChange={(e) => setCity(e.target.value)} />
             <div style={{ marginBottom: '1rem' }}><Button type="submit">Search</Button></div>
+            <div style={{ marginBottom: '1rem' }}><label htmlFor="bk-spec"><strong>Specialization</strong></label><br />
+              <select id="bk-spec" value={spec} onChange={(e) => setSpec(e.target.value)}><option value="">All</option>{filters.data?.specializations.map((s) => <option key={s}>{s}</option>)}</select></div>
+            <div style={{ marginBottom: '1rem' }}><label htmlFor="bk-clinic"><strong>Clinic</strong></label><br />
+              <select id="bk-clinic" value={at} onChange={(e) => setAt(e.target.value)}><option value="">All</option>{filters.data?.clinics.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           </form>
           {docs.loading ? <Loading /> : (
             <Table rows={docs.data ?? []} rowKey={(d) => d.id} empty="No doctors found" columns={[
-              { header: 'Doctor', cell: (d) => <><strong>{d.full_name}</strong><br />{d.qualifications.map((x) => x.degree).join(', ')}{d.experience_years != null ? ` · ${d.experience_years} yrs` : ''}</> },
+              { header: 'Doctor', cell: (d) => <><strong>{d.full_name}</strong><br />{d.qualifications.map((x) => x.degree).join(', ')}{d.experience_years != null ? ` · ${d.experience_years} yrs` : ''}<br /><Button variant="secondary" onClick={() => setProfile(d)}>View profile</Button></> },
               { header: 'Specialization', cell: (d) => d.specializations.join(', ') || '—' },
               { header: 'Clinics', cell: (d) => d.clinics.map((c) => (
                 <div key={c.clinic_id} style={{ marginBottom: '.4rem' }}>
@@ -82,6 +93,16 @@ export function BookAppointment() {
                 </div>)) },
             ]} />
           )}
+          <Modal title={profile?.full_name ?? ''} open={!!profile} onClose={() => setProfile(null)}>
+            {profile && (
+              <>
+                <p>{profile.specializations.join(', ')}<br />{profile.qualifications.map((x) => x.degree).join(', ')}{profile.experience_years != null ? ` · ${profile.experience_years} years of experience` : ''}</p>
+                {profile.bio && <p>{profile.bio}</p>}
+                <h3>Where they consult</h3>
+                <ul>{profile.clinics.map((c) => <li key={c.clinic_id}>{c.clinic_name}{c.city ? `, ${c.city}` : ''} · ₹{c.consultation_fee} · {c.consultation_types.map((t) => t.replaceAll('_', ' ')).join(', ')}{' '}<Button variant="secondary" onClick={() => { choose(profile, c); setProfile(null) }}>See times</Button></li>)}</ul>
+              </>
+            )}
+          </Modal>
         </>
       ) : (
         <section>

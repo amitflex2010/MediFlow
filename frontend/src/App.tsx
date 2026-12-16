@@ -10,6 +10,7 @@ import { Labs } from './pages/Labs'
 import { MyReports } from './pages/MyReports'
 import { ReportInbox } from './pages/ReportInbox'
 import { MyTimeline, PatientTimeline } from './pages/Timeline'
+import { HealthTrends } from './pages/HealthTrends'
 import { Medicines } from './pages/Medicines'
 import { MyPrescriptions } from './pages/MyPrescriptions'
 import { Prescription } from './pages/Prescription'
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/lab-tests" element={<Guard roles={['clinic_admin', 'super_admin']}><LabTests /></Guard>} />
             <Route path="/workspace/:id/timeline" element={<Guard roles={['doctor']}><PatientTimeline /></Guard>} />
             <Route path="/my/timeline" element={<Guard roles={['patient']}><MyTimeline /></Guard>} />
+            <Route path="/my/health" element={<Guard roles={['patient']}><HealthTrends /></Guard>} />
             <Route path="/medicines" element={<Guard roles={['clinic_admin', 'super_admin']}><Medicines /></Guard>} />
             <Route path="/my/prescriptions" element={<Guard roles={['patient']}><MyPrescriptions /></Guard>} />
             <Route path="/workspace/:id/consult" element={<Guard roles={['doctor']}><Consultation /></Guard>} />

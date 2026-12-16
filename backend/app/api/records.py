@@ -9,15 +9,17 @@ from app.core.permissions import Perm
 from app.db.session import get_db
 from app.modules.appointments import doctor
 from app.modules.appointments.schemas import Status
-from app.modules.records import access, service, timeline
+from app.modules.records import access, dashboard, service, timeline, trends
 from app.modules.records.schemas import (
     AccessEntry,
     ChartOut,
     ConsentIn,
     ConsentOut,
+    DashboardOut,
     DoctorDashboard,
     RecordType,
     TimelineOut,
+    TrendSeries,
 )
 
 router = APIRouter(tags=["records"])
@@ -107,3 +109,23 @@ def access_history(
     db: Session = Depends(get_db),
 ):
     return access.history(db, p.user, patient_id)
+
+
+@router.get("/me/patients/{patient_id}/health-trends", response_model=list[TrendSeries])
+def health_trends(
+    patient_id: uuid.UUID,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    p: Principal = Depends(require_perm(Perm.PATIENT_SELF)),
+    db: Session = Depends(get_db),
+):
+    return trends.for_patient(db, p.user, patient_id, date_from, date_to)
+
+
+@router.get("/me/patients/{patient_id}/dashboard", response_model=DashboardOut)
+def patient_dashboard(
+    patient_id: uuid.UUID,
+    p: Principal = Depends(require_perm(Perm.PATIENT_SELF)),
+    db: Session = Depends(get_db),
+):
+    return dashboard.for_patient(db, p.user, patient_id)

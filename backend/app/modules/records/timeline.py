@@ -97,7 +97,7 @@ def _for_patient_eyes(e: ChartEntry) -> ChartEntry:
 
 
 def for_patient(db: Session, user: User, patient_id: uuid.UUID, f: Filters) -> TimelineOut:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     entries = [
         _for_patient_eyes(entry) for provider in records.PROVIDERS for _, entry in provider(db, patient.id)
     ]

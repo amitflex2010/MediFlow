@@ -13,6 +13,7 @@ from app.modules.identity.models import User
 from app.modules.labs import service
 from app.modules.labs.models import Report, ReportMetadataChange
 from app.modules.labs.schemas import DocumentChange, DocumentUpdate, ReportOut
+from app.modules.patients import service as patients
 from app.modules.patients.models import Patient
 from app.modules.tenants.models import Clinic
 
@@ -34,6 +35,7 @@ def _own_document(db: Session, user: User, report_id: uuid.UUID) -> Report:
     )
     if r is None:
         raise not_found("Document")
+    patients.get_records(db, user, r.patient_id)
     return r
 
 

@@ -8,3 +8,15 @@
 body { margin: 0; background: var(--c-bg); }
 h1, h2 { margin: 0 0 .75rem; }
 :focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+
+input, select, textarea { max-width: 100%; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px; padding: 1rem; min-width: 0; }
+.card ul { padding-left: 1.1rem; }
+.card li { margin-bottom: .5rem; }
+.menu-toggle { display: none; }
+@media (max-width: 720px) {
+  .menu-toggle { display: inline-block; background: none; border: 1px solid #fff; color: #fff; border-radius: 6px; padding: .4rem .8rem; font: inherit; }
+  .main-nav { display: none !important; flex-basis: 100%; flex-direction: column; order: 3; }
+  .main-nav.open { display: flex !important; }
+}

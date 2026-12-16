@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { ClosedNote } from '../components/ClosedNote'
 import { Alert, Button, Loading, Table } from '../components/ui'
 import { download } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
 
-interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
+interface Profile { id: string; first_name: string; last_name: string | null; relationship: string; records_open?: boolean }
 interface Summary { id: string; display_reference: string; reference: string; revision: number; status: string; issued_at: string | null; clinic_name: string; doctor_name: string; medicines: string[]; is_new: boolean; superseded_by: string | null }
 interface Item { name: string; dose: string; frequency: string; duration_days: number | null; food: string | null; instructions: string | null }
 interface Detail { id: string; display_reference: string; status: string; clinic_name: string; doctor_name: string; issued_at: string | null; items: Item[]; advice: string | null; follow_up_note: string | null; follow_up_date: string | null; superseded_by: string | null }
@@ -24,7 +25,7 @@ export function MyPrescriptions() {
         <>
           <label htmlFor="rx-profile"><strong>Profile</strong></label><br />
           <select id="rx-profile" value={pid} onChange={(e) => setPick(e.target.value)}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select>
-          {pid && <List key={pid} pid={pid} />}
+          {pid && (profiles.data?.find((p) => p.id === pid)?.records_open === false ? <ClosedNote /> : <List key={pid} pid={pid} />)}
         </>
       )}
     </>

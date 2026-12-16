@@ -16,6 +16,7 @@ from app.modules.appointments.schemas import (
     CancelIn,
     ConsultationType,
     DiscoverDoctor,
+    DiscoverFilters,
     FrontDeskOut,
     NoteIn,
     NoteOut,
@@ -31,17 +32,30 @@ from app.modules.scheduling.schemas import AvailabilityOut
 router = APIRouter(tags=["appointments"])
 
 
+@router.get("/discover/filters", response_model=DiscoverFilters)
+def discover_filters(
+    _: Principal = Depends(require_perm(Perm.APPOINTMENT_SELF)), db: Session = Depends(get_db)
+):
+    return service.discover_filters(db)
+
+
 @router.get("/discover/doctors", response_model=list[DiscoverDoctor])
 def discover_doctors(
     q: str | None = Query(default=None, max_length=100),
     specialization_id: uuid.UUID | None = None,
     clinic_id: uuid.UUID | None = None,
     city: str | None = Query(default=None, max_length=100),
+    specialization: str | None = Query(default=None, max_length=200),
     _: Principal = Depends(require_perm(Perm.APPOINTMENT_SELF)),
     db: Session = Depends(get_db),
 ):
     return service.discover_doctors(
-        db, q=q, specialization_id=specialization_id, clinic_id=clinic_id, city=city
+        db,
+        q=q,
+        specialization_id=specialization_id,
+        clinic_id=clinic_id,
+        city=city,
+        specialization=specialization,
     )
 
 

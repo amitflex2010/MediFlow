@@ -19,6 +19,8 @@ from app.modules.appointments.schemas import (
     BookIn,
     DiscoverClinic,
     DiscoverDoctor,
+    DiscoverFilters,
+    FilterClinic,
     HistoryOut,
     Policy,
     RescheduleIn,
@@ -713,18 +715,11 @@ def reschedule(db: Session, p: Principal, appointment_id: uuid.UUID, data: Resch
 # ---------------- discovery (patients) ----------------
 
 
-def discover_doctors(
-    db: Session,
-    *,
-    q: str | None,
-    specialization_id: uuid.UUID | None,
-    clinic_id: uuid.UUID | None,
-    city: str | None,
-    limit: int = 50,
-) -> list[DiscoverDoctor]:
-    """Verified doctors with an active association at an active clinic of an active organisation."""
-    stmt = (
-        select(DoctorProfile, User.full_name, DoctorClinic, Clinic)
+def _discoverable(*columns):
+    """One row per doctor and clinic that a patient can book."""
+    return (
+        select(*columns)
+        .select_from(DoctorProfile)
         .join(User, User.id == DoctorProfile.user_id)
         .join(DoctorClinic, DoctorClinic.doctor_id == DoctorProfile.id)
         .join(Clinic, Clinic.id == DoctorClinic.clinic_id)
@@ -736,8 +731,36 @@ def discover_doctors(
             Tenant.status == "active",
             User.status == "active",
         )
-        .order_by(User.full_name)
     )
+
+
+def discover_filters(db: Session) -> DiscoverFilters:
+    """Every specialization and clinic a search can be narrowed to."""
+    names = db.scalars(
+        _discoverable(Specialization.name)
+        .join(DoctorSpecialization, DoctorSpecialization.doctor_id == DoctorProfile.id)
+        .join(Specialization, Specialization.id == DoctorSpecialization.specialization_id)
+        .distinct()
+        .order_by(Specialization.name)
+    ).all()
+    clinics = db.execute(_discoverable(Clinic.id, Clinic.name).distinct().order_by(Clinic.name))
+    return DiscoverFilters(
+        specializations=list(names), clinics=[FilterClinic(id=i, name=n) for i, n in clinics]
+    )
+
+
+def discover_doctors(
+    db: Session,
+    *,
+    q: str | None,
+    specialization_id: uuid.UUID | None,
+    clinic_id: uuid.UUID | None,
+    city: str | None,
+    specialization: str | None = None,
+    limit: int = 50,
+) -> list[DiscoverDoctor]:
+    """Verified doctors with an active association at an active clinic of an active organisation."""
+    stmt = _discoverable(DoctorProfile, User.full_name, DoctorClinic, Clinic).order_by(User.full_name)
     if q:
         esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(User.full_name.ilike(f"%{esc}%", escape="\\"))
@@ -752,6 +775,14 @@ def discover_doctors(
                 select(DoctorSpecialization.doctor_id).where(
                     DoctorSpecialization.specialization_id == specialization_id
                 )
+            )
+        )
+    if specialization:  # by name: organisations may each have their own entry for the same one
+        stmt = stmt.where(
+            DoctorProfile.id.in_(
+                select(DoctorSpecialization.doctor_id)
+                .join(Specialization, Specialization.id == DoctorSpecialization.specialization_id)
+                .where(Specialization.name == specialization)
             )
         )
     doctors: dict[uuid.UUID, DiscoverDoctor] = {}

@@ -191,3 +191,58 @@ class AccessEntry(BaseModel):
     who: str
     clinic: str | None
     action: str
+
+
+class TrendPoint(BaseModel):
+    at: datetime
+    value: float
+    value2: float | None = None  # diastolic, for blood pressure
+    source: str
+    ref_low: float | None = None  # as printed on the report
+    ref_high: float | None = None
+
+
+class TrendSeries(BaseModel):
+    key: str
+    label: str
+    unit: str | None
+    points: list[TrendPoint]  # oldest first; empty means no readings, not a normal result
+
+
+class DashboardAppointment(BaseModel):
+    id: uuid.UUID
+    reference: str
+    status: str
+    start_at: datetime
+    timezone: str
+    doctor_name: str
+    clinic_name: str
+
+
+class PendingAction(BaseModel):
+    text: str
+    link: str  # a page of the patient portal
+
+
+class DashboardRecord(BaseModel):
+    id: uuid.UUID
+    title: str
+    at: datetime
+    clinic_name: str
+
+
+class FollowUp(BaseModel):
+    due: date
+    note: str | None
+    doctor_name: str
+    clinic_name: str
+
+
+class DashboardOut(BaseModel):
+    records_open: bool
+    upcoming: list[DashboardAppointment]
+    recent: list[DashboardAppointment]
+    actions: list[PendingAction]
+    follow_ups: list[FollowUp]
+    prescriptions: list[DashboardRecord]
+    reports: list[DashboardRecord]

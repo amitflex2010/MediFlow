@@ -537,7 +537,7 @@ def staff_upload(
 def patient_upload(
     db: Session, user: User, patient_id: uuid.UUID, clinic_id: uuid.UUID, **meta: Any
 ) -> ReportOut:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     clinic = db.scalar(
         select(Clinic)
         .join(ClinicRegistration, ClinicRegistration.clinic_id == Clinic.id)
@@ -827,7 +827,7 @@ def mark_error(db: Session, p: Principal, report_id: uuid.UUID, reason: str) -> 
 
 
 def patient_reports(db: Session, user: User, patient_id: uuid.UUID) -> list[ReportOut]:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     rows = db.scalars(
         select(Report)
         .where(
@@ -842,7 +842,7 @@ def patient_reports(db: Session, user: User, patient_id: uuid.UUID) -> list[Repo
 
 
 def patient_orders(db: Session, user: User, patient_id: uuid.UUID) -> list[PatientOrder]:
-    patient = patients.get_own(db, user, patient_id)
+    patient = patients.get_records(db, user, patient_id)
     orders = db.scalars(
         select(LabOrder)
         .where(LabOrder.patient_id == patient.id)
@@ -879,4 +879,5 @@ def patient_file(db: Session, user: User, report_id: uuid.UUID) -> tuple[bytes, 
     )
     if r is None:
         raise not_found("Report")
+    patients.get_records(db, user, r.patient_id)
     return _file(db, r, user.id, {"by": "patient"})

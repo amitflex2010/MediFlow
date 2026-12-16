@@ -179,6 +179,7 @@ class PatientOut(BaseModel):
     email_verified: bool = False
     is_minor: bool = False
     profile_complete: bool = False
+    records_open: bool = True
 
 
 class StaffPatientOut(BaseModel):
