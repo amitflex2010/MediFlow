@@ -279,6 +279,53 @@ fieldset.choice { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; backgro
 .trend details { margin-top: auto; }
 .trend-missing { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px dashed var(--c-border-strong); border-radius: var(--radius); color: var(--c-muted); }
 .trend-missing .chips { margin: .6rem 0 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.kpi { display: grid; grid-template-columns: auto 1fr; align-content: start; align-items: center; gap: .35rem .7rem; padding: 1rem; }
+.kpi-label { font-weight: 600; font-size: .9rem; }
+.kpi-value, .kpi small { grid-column: 1 / -1; }
+.kpi-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi small { color: var(--c-muted); font-size: .78rem; line-height: 1.4; }
+.charts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.charts > div { grid-column: span 3; min-width: 0; }
+.charts > .chart-wide { grid-column: span 4; }
+.charts > .chart-side { grid-column: span 2; }
+.charts > .chart-full { grid-column: 1 / -1; }
+.charts .card { height: 100%; margin: 0; }
+.charts details { margin-top: .75rem; }
+.charts details > div { overflow-x: auto; }
+@media (max-width: 1100px) { .charts > div { grid-column: 1 / -1 !important; } }
+.legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0 0 .9rem; font-size: .8rem; font-weight: 600; }
+.legend i, .donut li i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .35rem; flex: none; }
+.columns { display: flex; gap: .5rem; height: 13rem; padding-top: .5rem; }
+.columns-scale { position: relative; width: 3.25rem; font-size: .72rem; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.columns-scale span { position: absolute; right: 0; transform: translateY(-50%); }
+.columns-plot { position: relative; flex: 1; display: flex; gap: min(4px, .5%); min-width: 0; }
+.columns-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--c-border); }
+.columns-line.base { border-top: 1px solid var(--c-border-strong); }
+.columns-none { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--c-muted); }
+.column { position: relative; flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.column:hover, .column.on { background: var(--c-tint); }
+.column-bar { position: absolute; left: 0; right: 0; max-width: 2.25rem; margin: 0 auto; display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.column-bar.under { border-radius: 0 0 4px 4px; flex-direction: column; }
+.column-bar i { display: block; flex-basis: 0; }
+.columns-dates { display: flex; justify-content: space-between; margin: .35rem 0 0 3.75rem; font-size: .72rem; color: var(--c-muted); }
+.chart-readout { min-height: 1.4em; margin: .35rem 0 0; font-size: .875rem; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.hbars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; }
+.hbars-name { overflow-wrap: anywhere; font-size: .9rem; }
+.hbars li > strong { font-variant-numeric: tabular-nums; font-size: .9rem; }
+.hbars-track { grid-column: 1 / -1; display: flex; gap: 2px; height: .7rem; border-radius: 4px; background: var(--c-sunken); overflow: hidden; }
+.hbars-track i { display: block; }
+.donut { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 1.5rem; }
+.donut svg { width: 10rem; height: 10rem; }
+.donut-total { font-weight: 700; fill: var(--c-text); }
+.donut-caption { font-size: 7px; fill: var(--c-muted); }
+.donut ul { flex: 1 1 10rem; list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.donut li { display: flex; align-items: center; gap: .25rem; font-size: .9rem; text-transform: capitalize; }
+.donut li span { flex: 1; }
+.donut li strong { font-variant-numeric: tabular-nums; }
+.donut li small { width: 2.75rem; text-align: right; color: var(--c-muted); }
+.column-bar, .hbars-track, .legend i, .donut li i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .facts { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: .75rem 0 0; }
 .facts div { min-width: 6rem; }
 .facts dt { font-size: .8rem; }

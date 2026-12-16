@@ -1,47 +1,31 @@
 import { useState } from 'react'
 import { download } from '../lib/api'
+import { AMBER, BLUE, GREEN, RED, seriesFrom, type Cell } from '../lib/chartData'
 import { useLoad } from '../lib/useLoad'
+import { Bars, Columns, Donut } from './Charts'
+import { Icon, type IconName } from './icons'
+import { Card } from './portal'
 import { Alert, Button, FormField, Loading, Table } from './ui'
 
-type Cell = string | number | null
 interface Data { date_from: string; date_to: string; stats: { label: string; value: string; how: string }[]; tables: { title: string; columns: string[]; rows: Cell[][]; chart: number | null }[] }
 
-const BLUE = '#257de0'
 const shown = (v: Cell, column: string) => (typeof v === 'number' && column.includes('₹') ? v.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : (v ?? '—'))
 
-/** One series as bars from zero; the table under it is the text alternative. */
-function Bars({ labels, values, name }: { labels: string[]; values: number[]; name: string }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const W = 720, H = 180, LEFT = 56, TOP = 8, BOTTOM = 22
-  const top = Math.max(0, ...values), bottom = Math.min(0, ...values)
-  const span = top - bottom || 1
-  const y = (v: number) => TOP + ((top - v) / span) * (H - TOP - BOTTOM)
-  const step = (W - LEFT) / values.length
-  const width = Math.max(1, Math.min(32, step - 2))
-  const fmt = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 })
-  return (
-    <>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label={`${name} from ${labels[0]} to ${labels[labels.length - 1]}. The table below lists the values.`}>
-        {[top, bottom].filter((v, i) => i === 0 || v < 0).map((v) => <text key={v} x={LEFT - 6} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#5b6776">{fmt(v)}</text>)}
-        {values.map((v, i) => {
-          const x = LEFT + i * step + (step - width) / 2
-          const h = Math.abs(y(v) - y(0)), r = Math.min(4, h, width / 2)
-          const end = v >= 0 ? y(0) - h : y(0) + h, dir = v >= 0 ? 1 : -1
-          return (
-            <g key={labels[i]}>
-              {h > 0 && <path fill={BLUE} opacity={hover === null || hover === i ? 1 : 0.55} d={`M${x},${y(0)}V${end + dir * r}Q${x},${end} ${x + r},${end}H${x + width - r}Q${x + width},${end} ${x + width},${end + dir * r}V${y(0)}Z`} />}
-              <rect x={LEFT + i * step} y={TOP} width={step} height={H - TOP - BOTTOM} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)} />
-            </g>
-          )
-        })}
-        <line x1={LEFT} x2={W} y1={y(0)} y2={y(0)} stroke="#9aa4b2" />
-        <text x={LEFT} y={H - 6} fontSize="12" fill="#5b6776">{labels[0]}</text>
-        {labels.length > 1 && <text x={W} y={H - 6} textAnchor="end" fontSize="12" fill="#5b6776">{labels[labels.length - 1]}</text>}
-        {top === 0 && bottom === 0 && <text x={(W + LEFT) / 2} y={H / 2} textAnchor="middle" fontSize="13" fill="#5b6776">Nothing in this range</text>}
-      </svg>
-      <p aria-live="polite" style={{ margin: 0, minHeight: '1.4em' }}>{hover !== null && <><strong>{fmt(values[hover])}</strong> · {labels[hover]}</>}</p>
-    </>
-  )
+/** A picture for each headline figure, chosen by the words in its name. */
+const PICTURES: [RegExp, IconName][] = [[/new patient/i, 'add'], [/patient/i, 'people'], [/cancel|returned|refund|reversal/i, 'undo'], [/no-show/i, 'x'], [/wait|owed/i, 'clock'], [/consultation/i, 'doctor'], [/follow/i, 'check'], [/received|collected|billed|discount/i, 'bill'], [/appointment/i, 'calendar']]
+const picture = (label: string): IconName => PICTURES.find(([words]) => words.test(label))?.[1] ?? 'chart'
+const SHARES = [BLUE, AMBER, GREEN, RED, '#7a5ccc']
+
+type Block = Data['tables'][number]
+const numberColumn = (t: Block) => t.columns.findIndex((c, i) => i > 0 && (c === 'Appointments' || c.includes('₹')))
+
+/** The chart that suits a table: columns over time, shares of payment methods, or bars by name. */
+function Chart({ t }: { t: Block }) {
+  const labels = t.rows.map((r) => String(r[0]))
+  if (t.chart !== null) return <Columns name={t.title} labels={labels} parts={seriesFrom(t.columns, t.rows, t.chart)} />
+  const value = numberColumn(t)
+  if (t.columns[0] === 'Method') return <Donut caption="received" money slices={t.rows.map((r, i) => ({ name: String(r[0]), colour: SHARES[i % SHARES.length], value: Number(r[value]) }))} />
+  return <Bars labels={labels} parts={seriesFrom(t.columns, t.rows, value)} money={t.columns[value].includes('₹')} />
 }
 
 /** Date filters, headline figures with their rules, charts, tables and CSV export for one report. */
@@ -69,31 +53,39 @@ export function AnalyticsReport({ path, params, csvName }: { path: string; param
       {report.loading && !d && <Loading />}
       {d && !report.error && (
         <>
-          <p>{d.date_from} to {d.date_to}</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '.75rem' }}>
+          <p className="muted">{d.date_from} to {d.date_to}</p>
+          <div className="kpis">
             {d.stats.map((s) => (
-              <div key={s.label} className="card">
-                <div>{s.label}</div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 600 }}>{s.value}</div>
+              <div key={s.label} className="card kpi">
+                <span className="tile small" aria-hidden="true"><Icon name={picture(s.label)} /></span>
+                <div className="kpi-label">{s.label}</div>
+                <div className="kpi-value">{s.value}</div>
                 <small>{s.how}</small>
               </div>
             ))}
           </div>
-          {d.tables.map((t) => {
-            const rows = t.rows.map((cells, i) => ({ cells, id: String(i) }))
-            const table = <Table rows={rows} rowKey={(r) => r.id} empty="Nothing in this range" columns={t.columns.map((c, i) => ({ header: c, cell: (r: { cells: Cell[] }) => shown(r.cells[i], c) }))} />
-            return (
-              <section key={t.title} aria-label={t.title}>
-                <h2>{t.title}</h2>
-                {t.chart === null || t.rows.length === 0 ? table : (
-                  <>
-                    <Bars name={t.columns[t.chart]} labels={t.rows.map((r) => String(r[0]))} values={t.rows.map((r) => Number(r[t.chart as number]))} />
-                    <details><summary>Table</summary>{table}</details>
-                  </>
-                )}
-              </section>
-            )
-          })}
+          <div className="charts">
+            {d.tables.map((t) => {
+              const rows = t.rows.map((cells, i) => ({ cells, id: String(i) }))
+              const table = <Table rows={rows} rowKey={(r) => r.id} empty="Nothing in this range" columns={t.columns.map((c, i) => ({ header: c, cell: (r: { cells: Cell[] }) => shown(r.cells[i], c) }))} />
+              const drawn = t.rows.length > 0 && (t.chart !== null || numberColumn(t) >= 0)
+              const parts = t.chart !== null && t.columns.includes('Completed') ? seriesFrom(t.columns, t.rows, t.chart) : null
+              return [
+                <div key={t.title} className={t.chart !== null ? (parts ? 'chart-wide' : 'chart-full') : drawn ? '' : 'chart-full'}>
+                  <Card title={t.title} icon={t.columns[0] === 'Method' ? 'bill' : t.chart !== null ? 'chart' : 'people'}>
+                    {drawn ? <><Chart t={t} /><details><summary>Table</summary>{table}</details></> : table}
+                  </Card>
+                </div>,
+                parts && (
+                  <div key={`${t.title}-shares`} className="chart-side">
+                    <Card title="By status" icon="check">
+                      <Donut caption="appointments" slices={parts.map((s) => ({ name: s.name, colour: s.colour, value: s.values.reduce((a, b) => a + b, 0) }))} />
+                    </Card>
+                  </div>
+                ),
+              ]
+            })}
+          </div>
         </>
       )}
     </>
