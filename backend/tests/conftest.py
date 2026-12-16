@@ -14,6 +14,10 @@ os.environ["OPENAI_API_KEY"] = ""  # tests never call a model, whatever .env say
 os.environ["RATE_LIMIT_FACTOR"] = "1000"  # every test request comes from one address
 os.environ.setdefault("STORAGE_DIR", __import__("tempfile").mkdtemp(prefix="mediflow-test-"))
 
+from tests import clock  # noqa: E402
+
+os.environ["PGOPTIONS"] = clock.database_options()  # before the first connection
+
 import email_validator  # noqa: E402
 
 email_validator.TEST_ENVIRONMENT = True  # allow .test domains in fixtures
@@ -41,10 +45,18 @@ def _database():
         if not c.scalar(text("select 1 from pg_database where datname=:n"), {"n": url.database}):
             c.execute(text(f'create database "{url.database}"'))
     admin.dispose()
+    with engine.begin() as c:
+        c.exec_driver_sql(clock.DATABASE_SQL)
     cfg = Config("alembic.ini")
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")  # tests run on the migrated schema
     yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _clock():
+    """Keeps day-of rules independent of the time the suite runs at; see tests/clock.py."""
+    clock.install()
 
 
 @pytest.fixture(autouse=True)
