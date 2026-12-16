@@ -567,6 +567,15 @@ def create_closure(db: Session, p: Principal, clinic: Clinic, data: ClosureCreat
 # ---------------- availability ----------------
 
 
+def has_working_hours(db: Session, doctor_id: uuid.UUID, clinic_id: uuid.UUID) -> bool:
+    """Whether any weekly hours are current or still to come, to explain an empty list of slots."""
+    clinic = db.get_one(Clinic, clinic_id)
+    today = _now().astimezone(_tz(clinic)).date()
+    return any(
+        s.effective_to is None or s.effective_to >= today for s in _schedules(db, doctor_id, clinic_id)
+    )
+
+
 def availability(
     db: Session,
     doctor: DoctorProfile,

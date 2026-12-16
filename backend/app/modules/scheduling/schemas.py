@@ -180,6 +180,7 @@ class AvailabilityOut(BaseModel):
     timezone: str
     consultation_type: str
     slots: list[SlotOut]
+    has_working_hours: bool
 
 
 class ReserveIn(BaseModel):

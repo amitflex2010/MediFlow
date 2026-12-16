@@ -411,3 +411,20 @@ def test_timezone_other_than_india(client, two_tenants):
     from datetime import datetime
 
     assert datetime.fromisoformat(s[0]["start_at"]).astimezone(local).strftime("%H:%M") == "09:00"
+
+
+def test_availability_says_when_the_doctor_has_no_working_hours(client, two_tenants):
+    admin, c1, doctor, _, _ = setup(client, two_tenants)
+
+    def has_hours():
+        r = client.get(
+            f"{API}/doctors/{doctor['id']}/availability",
+            headers=admin,
+            params={"clinic_id": c1, "from_date": str(MON)},
+        )
+        assert r.status_code == 200, r.text
+        return r.json()["has_working_hours"]
+
+    assert has_hours() is False
+    add(client, admin, doctor, sched(c1))
+    assert has_hours() is True

@@ -5,6 +5,7 @@ import { Guard } from './App'
 import { Alert, Table } from './components/ui'
 import * as auth from './lib/auth'
 import { toContactForm, toContactPatch } from './lib/contactForm'
+import { emptyReason } from './lib/slots'
 import { hoursProblem, nextPeriod, toForm, toPatch, type Clinic } from './lib/clinicForm'
 import { navFor, primaryRole } from './lib/nav'
 
@@ -57,6 +58,14 @@ describe('patient contact form', () => {
     const form = toContactForm({ mobile: '+919876543210', email: 'a@b.in', address: { city: 'Pune', state: 'MH' }, emergency_contact: { name: 'Ravi' } })
     expect(toContactPatch(form).address).toMatchObject({ city: 'Pune', state: 'MH', line1: null })
     expect(toContactPatch({ ...form, email: ' ' })).toMatchObject({ mobile: '+919876543210', email: null, emergency_contact: { name: 'Ravi', mobile: null } })
+  })
+})
+
+describe('empty slot list', () => {
+  it('says when trying another date cannot help', () => {
+    expect(emptyReason(true, false)).toContain('Try another date')
+    expect(emptyReason(false, false)).toContain('no working hours')
+    expect(emptyReason(false, true)).toContain('contact the clinic')
   })
 })
 
