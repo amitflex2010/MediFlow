@@ -10,9 +10,12 @@ from app.api.deps import Principal, get_principal, require_perm
 from app.core.config import get_settings
 from app.core.permissions import Perm
 from app.db.session import get_db
-from app.modules.labs import service
+from app.modules.labs import documents, service
 from app.modules.labs.schemas import (
     ActiveIn,
+    Category,
+    DocumentChange,
+    DocumentUpdate,
     OrderIn,
     OrderOut,
     OrderStatusIn,
@@ -38,6 +41,8 @@ async def _meta(
     source: Source = Form("external_lab"),
     lab_name: str | None = Form(None),
     order_id: uuid.UUID | None = Form(None),
+    category: Category | None = Form(None),
+    description: str | None = Form(None, max_length=1000),
 ) -> dict[str, Any]:
     return {
         "title": title,
@@ -45,6 +50,8 @@ async def _meta(
         "source": source,
         "lab_name": lab_name,
         "order_id": order_id,
+        "category": category,
+        "description": description,
         "filename": file.filename,
         "declared": file.content_type,
         "data": await file.read(get_settings().max_upload_bytes + 1),
@@ -241,3 +248,20 @@ def my_orders(patient_id: uuid.UUID, p: Principal = me, db: Session = Depends(ge
 @router.get("/me/reports/{report_id}/file")
 def my_file(report_id: uuid.UUID, download: bool = False, p: Principal = me, db: Session = Depends(get_db)):
     return _file(*service.patient_file(db, p.user, report_id), download)
+
+
+@router.patch("/me/documents/{report_id}", response_model=ReportOut)
+def update_document(
+    report_id: uuid.UUID, data: DocumentUpdate, p: Principal = me, db: Session = Depends(get_db)
+):
+    return documents.update(db, p.user, report_id, data)
+
+
+@router.post("/me/documents/{report_id}/withdraw", status_code=204)
+def withdraw_document(report_id: uuid.UUID, p: Principal = me, db: Session = Depends(get_db)):
+    documents.withdraw(db, p.user, report_id)
+
+
+@router.get("/me/documents/{report_id}/history", response_model=list[DocumentChange])
+def document_history(report_id: uuid.UUID, p: Principal = me, db: Session = Depends(get_db)):
+    return documents.history(db, p.user, report_id)

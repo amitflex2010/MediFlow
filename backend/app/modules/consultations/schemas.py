@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 Status = Literal["draft", "in_progress", "finalized"]
-ItemKind = Literal["allergy", "condition", "medication"]
+ItemKind = Literal["allergy", "condition", "medication", "procedure", "vaccination"]
 
 
 # ---------------- diagnoses ----------------

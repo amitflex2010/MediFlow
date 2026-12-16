@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ReportCard, ReportUpload, Select, type Report } from '../components/Reports'
-import { Alert, Loading, Table } from '../components/ui'
+import { CATEGORIES, ReportCard, ReportUpload, Select, type Report } from '../components/Reports'
+import { Alert, FormField, Loading, Table } from '../components/ui'
 import { useLoad } from '../lib/useLoad'
 
 interface Profile { id: string; first_name: string; last_name: string | null; relationship: string }
@@ -34,6 +34,8 @@ function ForProfile({ pid }: { pid: string }) {
   const reports = useLoad<Report[]>(`/me/patients/${pid}/reports`)
   const [pick, setPick] = useState('')
   const clinicId = pick || clinics?.[0]?.id || ''
+  const [category, setCategory] = useState('lab_report')
+  const [description, setDescription] = useState('')
   return (
     <>
       {(orders.error || reports.error) && <Alert kind="error">{orders.error || reports.error}</Alert>}
@@ -45,10 +47,14 @@ function ForProfile({ pid }: { pid: string }) {
         { header: 'Doctor / clinic', cell: (o) => `${o.doctor_name}, ${o.clinic_name}` },
         { header: 'Status', cell: (o) => o.status },
       ]} />
-      <h2>Upload a report</h2>
+      <h2>Upload a document</h2>
       {clinics?.length === 0 ? <p>Book an appointment first: reports are shared with a clinic you are registered at.</p> : (
-        <ReportUpload path={`/me/patients/${pid}/reports`} idPrefix="mine" extra={{ clinic_id: clinicId }} onDone={reports.reload} choices={(
+        <ReportUpload path={`/me/patients/${pid}/reports`} idPrefix="mine" extra={{ clinic_id: clinicId, category, description }} onDone={() => { setDescription(''); reports.reload() }} choices={(
+          <>
           <Select id="mine-clinic" label="Share with" value={clinicId} onChange={setPick}>{clinics?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+          <Select id="mine-category" label="Category" value={category} onChange={setCategory}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+          <FormField id="mine-desc" label="Description (optional)" maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </>
         )} />
       )}
       <h2>Reports</h2>

@@ -36,7 +36,7 @@ export function Chart() {
   }
   return (
     <>
-      <p><Link to="/workspace">← My day</Link></p>
+      <p><Link to="/workspace">← My day</Link>{a && <> · <Link to={`/workspace/${a.id}/timeline`}>Timeline</Link></>}</p>
       <h1>{d.patient.name}</h1>
       <p>{d.patient.age} y · {d.patient.gender}{d.patient.blood_group ? ` · ${d.patient.blood_group}` : ''} · Patient no. {d.patient.clinic_patient_number} ({d.patient.patient_number}) · {d.patient.mobile ?? 'no mobile'}{d.patient.mobile && !d.patient.mobile_verified ? ' (not verified)' : ''}</p>
       {msg && <Alert kind="success">{msg}</Alert>}
@@ -67,6 +67,7 @@ export function Chart() {
       {d.sections.map((s) => (
         <section key={s.key} aria-label={s.title}>
           <h2>{s.title}</h2>
+          {s.available && s.note && <p><em>{s.note}</em></p>}
           {!s.available ? <p>{s.note}</p> : (
             <Table rows={s.entries} rowKey={(e) => e.id} empty="Nothing on record" columns={[
               { header: 'Date', cell: (e) => when(e.occurred_at) },

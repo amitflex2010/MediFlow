@@ -212,7 +212,11 @@ def test_other_clinics_records_need_the_patients_consent(client, two_tenants, db
     c = chart(client, w["dhead"], a["id"])
     assert [e["id"] for e in next(s for s in c["sections"] if s["key"] == "visits")["entries"]] == []
 
-    r = client.post(f"{API}/me/patients/{pid}/consents", headers=w["pat"], json={"clinic_id": w["c1"]})
+    r = client.post(
+        f"{API}/me/patients/{pid}/consents",
+        headers=w["pat"],
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
+    )
     assert r.status_code == 201, r.text
     consent = r.json()
     assert consent["active"] and consent["clinic_id"] == w["c1"]
@@ -239,7 +243,11 @@ def test_expired_consent_gives_no_access(client, two_tenants, db):
     w, a = day(client, two_tenants, db)
     visit_elsewhere(client, two_tenants, db, w)
     pid = w["profile"]["id"]
-    r = client.post(f"{API}/me/patients/{pid}/consents", headers=w["pat"], json={"clinic_id": w["c1"]})
+    r = client.post(
+        f"{API}/me/patients/{pid}/consents",
+        headers=w["pat"],
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
+    )
     assert r.status_code == 201
     db.execute(
         text(
@@ -251,7 +259,7 @@ def test_expired_consent_gives_no_access(client, two_tenants, db):
     past = client.post(
         f"{API}/me/patients/{pid}/consents",
         headers=w["pat"],
-        json={"clinic_id": w["c1"], "expires_at": "2020-01-01T00:00:00Z"},
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care", "expires_at": "2020-01-01T00:00:00Z"},
     )
     assert past.status_code == 422
 
@@ -262,12 +270,18 @@ def test_only_the_patient_manages_consent(client, two_tenants, db):
     for who in (w["rec"], w["dhead"], w["admin"]):
         assert (
             client.post(
-                f"{API}/me/patients/{pid}/consents", headers=who, json={"clinic_id": w["c1"]}
+                f"{API}/me/patients/{pid}/consents",
+                headers=who,
+                json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
             ).status_code
             == 403
         )
     stranger, _ = register_patient(client, first_name="Zed", email="zed@pat.test", mobile="9876500009")
-    r = client.post(f"{API}/me/patients/{pid}/consents", headers=stranger, json={"clinic_id": w["c1"]})
+    r = client.post(
+        f"{API}/me/patients/{pid}/consents",
+        headers=stranger,
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
+    )
     assert r.status_code == 404
     assert client.get(f"{API}/me/patients/{pid}/consents", headers=stranger).status_code == 404
 
@@ -278,7 +292,9 @@ def test_a_new_grant_replaces_the_previous_one(client, two_tenants, db):
     for _ in range(2):
         assert (
             client.post(
-                f"{API}/me/patients/{pid}/consents", headers=w["pat"], json={"clinic_id": w["c1"]}
+                f"{API}/me/patients/{pid}/consents",
+                headers=w["pat"],
+                json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
             ).status_code
             == 201
         )

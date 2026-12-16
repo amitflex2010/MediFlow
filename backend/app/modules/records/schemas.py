@@ -1,11 +1,27 @@
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+RecordType = Literal[
+    "visits",
+    "consultations",
+    "prescriptions",
+    "reports",
+    "documents",
+    "allergies",
+    "conditions",
+    "medications",
+    "procedures",
+    "vaccinations",
+    "vitals",
+]
+
 
 class ConsentIn(BaseModel):
+    purpose: str = Field(min_length=3, max_length=300)
+    record_types: list[RecordType] | None = Field(default=None, min_length=1)  # None = everything
     clinic_id: uuid.UUID
     expires_at: datetime | None = None
     note: str | None = Field(default=None, max_length=300)
@@ -21,6 +37,8 @@ class ConsentOut(BaseModel):
     expires_at: datetime | None
     revoked_at: datetime | None
     active: bool
+    purpose: str | None
+    record_types: list[str] | None
 
 
 class Source(BaseModel):
@@ -44,6 +62,9 @@ class ChartEntry(BaseModel):
     source: Source
     author: Author
     via_consent: bool  # true when it comes from another clinic under the patient's consent
+    appointment_id: uuid.UUID | None = None  # groups the records of one visit
+    details: dict[str, str] = Field(default_factory=dict)
+    current: bool = True  # false for closed allergies, conditions and medications (history)
 
 
 class ChartHeader(BaseModel):
@@ -150,3 +171,23 @@ class DoctorDashboard(BaseModel):
 
 
 __all__ = ["Any"]
+
+
+class Facet(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class TimelineOut(BaseModel):
+    entries: list[ChartEntry]
+    total: int
+    clinics: list[Facet]  # choices for the filters, from what the viewer may see
+    doctors: list[Facet]
+    not_shared: list[str]  # record types the patient left out of the share
+
+
+class AccessEntry(BaseModel):
+    at: datetime
+    who: str
+    clinic: str | None
+    action: str

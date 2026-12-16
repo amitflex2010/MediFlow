@@ -383,7 +383,9 @@ def test_other_clinics_reports_need_consent(client, two_tenants, db):
     assert client.get(url, headers=w["dhead"]).status_code == 404
     assert client.get(f"{API}/appointments/{a['id']}/reports", headers=w["dhead"]).json() == []
     consent = client.post(
-        f"{API}/me/patients/{pid}/consents", headers=w["pat"], json={"clinic_id": w["c1"]}
+        f"{API}/me/patients/{pid}/consents",
+        headers=w["pat"],
+        json={"clinic_id": w["c1"], "purpose": "Ongoing care"},
     ).json()
     assert client.get(url, headers=w["dhead"]).content == PDF
     listed = client.get(f"{API}/appointments/{a['id']}/reports", headers=w["dhead"]).json()

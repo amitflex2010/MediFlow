@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { api, download, fetchBlob, post, upload } from '../lib/api'
+import { api, download, fetchBlob, patch, post, upload } from '../lib/api'
 import { ReasonDialog } from './ReasonDialog'
 import { Alert, Button, FormField, Modal, Table } from './ui'
 
@@ -8,6 +8,7 @@ export interface Review { note: string; doctor_name: string | null; follow_up_co
 export interface Report {
   id: string; title: string; report_date: string; source: 'clinic' | 'external_lab' | 'patient'; lab_name: string | null; clinic_name: string
   patient_name: string; order_reference: string | null; filename: string; content_type: string; uploaded_by_name: string | null
+  category: string | null; description: string | null
   reviewed: boolean; entered_in_error: boolean; error_reason: string | null; via_consent: boolean; results: Result[]; reviews: Review[]
 }
 export interface CatalogueTest { id: string; name: string; category: string; kind: 'lab' | 'diagnostic'; description: string | null; sample_type: string | null; active: boolean; scope: 'platform' | 'clinic'; parameters: { id: string; name: string; unit: string | null; ref_low: number | null; ref_high: number | null; ref_text: string | null }[] }
@@ -25,6 +26,12 @@ export function Select({ id, label, value, onChange, children }: { id: string; l
     </div>
   )
 }
+
+export const CATEGORIES: [string, string][] = [
+  ['lab_report', 'Lab report'], ['imaging', 'Scan or X-ray'], ['prescription', 'Prescription'], ['discharge_summary', 'Discharge summary'],
+  ['surgery', 'Surgery'], ['vaccination', 'Vaccination'], ['other', 'Other'],
+]
+const categoryLabel = (key: string) => CATEGORIES.find(([k]) => k === key)?.[1] ?? key
 
 /** Report file upload. `choices` adds the extra fields the caller needs (source, clinic or order). */
 export function ReportUpload({ path, idPrefix, choices, extra, onDone }: { path: string; idPrefix: string; choices?: ReactNode; extra: Record<string, string>; onDone: () => void }) {
@@ -96,10 +103,12 @@ export function ReportCard({ report: r, doctor, followUp, onChange }: { report: 
       <h3>{r.title} <small>({r.report_date})</small></h3>
       <p>
         {SOURCE[r.source]}{r.lab_name ? ` · ${r.lab_name}` : ''} · {r.clinic_name}{r.order_reference ? ` · order ${r.order_reference}` : ''}{r.uploaded_by_name ? ` · uploaded by ${r.uploaded_by_name}` : ''}
-        {r.via_consent && <strong> · shared with consent</strong>} · <strong>{r.reviewed ? 'Reviewed by doctor' : 'Not yet reviewed'}</strong>
+        {r.category ? ` · ${categoryLabel(r.category)}` : ''}{r.via_consent && <strong> · shared with consent</strong>} · <strong>{r.reviewed ? 'Reviewed by doctor' : 'Not yet reviewed'}</strong>
       </p>
       {r.entered_in_error && <Alert kind="error">Entered in error: {r.error_reason}. The file is kept but hidden from the patient and the chart.</Alert>}
       {err && <Alert kind="error">{err}</Alert>}
+      {r.description && <p>{r.description}</p>}
+      {!doctor && r.source === 'patient' && <DocumentTools report={r} onChange={onChange} />}
       <FileButtons path={doctor ? `/reports/${r.id}/file` : `/me/reports/${r.id}/file`} report={r} />
       {r.results.length > 0 && (
         <Table rows={r.results} rowKey={(x) => x.id} columns={[
@@ -179,6 +188,35 @@ function ReviewForm({ reportId, followUp, onSave }: { reportId: string; followUp
       <textarea id={`rv-${reportId}`} rows={2} style={{ width: '100%' }} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} />
       {followUp && <><label><input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} /> Link these findings to this consultation</label><br /></>}
       <Button disabled={note.trim().length < 3} onClick={save}>Mark reviewed</Button>
+    </div>
+  )
+}
+
+/** A patient corrects the details of their own upload, or withdraws it. */
+function DocumentTools({ report: r, onChange }: { report: Report; onChange: () => void }) {
+  const [f, setF] = useState<{ title: string; report_date: string; category: string; description: string; lab_name: string } | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [err, setErr] = useState('')
+  const run = async (fn: () => Promise<unknown>) => { setErr(''); try { await fn(); setF(null); setConfirming(false); onChange() } catch (e) { setErr((e as Error).message) } }
+  const start = () => setF({ title: r.title, report_date: r.report_date, category: r.category ?? 'other', description: r.description ?? '', lab_name: r.lab_name ?? '' })
+  return (
+    <div>
+      {err && <Alert kind="error">{err}</Alert>}
+      <p><Button variant="secondary" onClick={start}>Edit details</Button>{' '}<Button variant="secondary" onClick={() => setConfirming(true)}>Withdraw</Button></p>
+      {f && (
+        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'end' }}>
+          <FormField id={`e-${r.id}-title`} label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <FormField id={`e-${r.id}-date`} label="Date" type="date" max={today()} value={f.report_date} onChange={(e) => setF({ ...f, report_date: e.target.value })} />
+          <Select id={`e-${r.id}-cat`} label="Category" value={f.category} onChange={(v) => setF({ ...f, category: v })}>{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+          <FormField id={`e-${r.id}-desc`} label="Description" maxLength={1000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <FormField id={`e-${r.id}-lab`} label="Lab or provider" value={f.lab_name} onChange={(e) => setF({ ...f, lab_name: e.target.value })} />
+          <div style={{ marginBottom: '1rem' }}><Button disabled={f.title.trim().length < 2} onClick={() => run(() => patch(`/me/documents/${r.id}`, f))}>Save</Button>{' '}<Button variant="secondary" onClick={() => setF(null)}>Cancel</Button></div>
+        </div>
+      )}
+      <Modal title={`Withdraw ${r.title}?`} open={confirming} onClose={() => setConfirming(false)}>
+        <p>Doctors will no longer see it and it leaves your timeline. The clinic keeps a copy for its records. This cannot be undone here.</p>
+        <Button onClick={() => run(() => post(`/me/documents/${r.id}/withdraw`))}>Withdraw it</Button>{' '}
+      </Modal>
     </div>
   )
 }
