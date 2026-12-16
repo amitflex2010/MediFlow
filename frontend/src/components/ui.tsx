@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import s from './ui.module.css'
 
 export function Button({ variant, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' }) {
@@ -28,16 +28,24 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return <div className={s.empty}><strong>{title}</strong>{hint && <p>{hint}</p>}</div>
 }
 
+// a native dialog: the browser keeps Tab inside it, closes it on Escape and hides the page behind
 export function Modal({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    ref.current?.showModal?.() // absent in the test environment
+    return () => opener?.focus() // back to where the person was
+  }, [open])
   if (!open) return null
   return (
-    <div className={s.backdrop} onClick={onClose}>
-      <div className={s.modal} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <dialog ref={ref} className={s.modal} aria-label={title} onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={s.modalBody}>
         <h2>{title}</h2>
         {children}
         <Button variant="secondary" onClick={onClose}>Close</Button>
       </div>
-    </div>
+    </dialog>
   )
 }
 

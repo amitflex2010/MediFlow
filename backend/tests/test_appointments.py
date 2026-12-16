@@ -1,11 +1,15 @@
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
+from threading import Barrier
 from zoneinfo import ZoneInfo
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.main import app
 from tests.conftest import make_clinic, make_doctor, make_user, register_patient
 
 API = "/api/v1"
@@ -322,6 +326,27 @@ def test_cancel_and_reschedule_by_patient(client, two_tenants):
         ).status_code
         == 409
     )
+
+
+def test_many_patients_grabbing_one_slot_at_once_get_exactly_one_booking(client, two_tenants, db):
+    w = world(client, two_tenants)
+    slot = free_slots(client, w["pat"], w)[0]
+    people = [
+        register_patient(client, first_name=f"P{i}", email=f"p{i}@pat.test", mobile=f"987650010{i}")
+        for i in range(8)
+    ]
+    start = Barrier(len(people))
+
+    def grab(person):
+        headers, profile = person
+        own = TestClient(app)
+        start.wait()
+        return own.post(f"{API}/appointments", headers=headers, json=body(w, slot, patient_id=profile["id"]))
+
+    with ThreadPoolExecutor(len(people)) as pool:
+        codes = sorted(r.status_code for r in pool.map(grab, people))
+    assert codes == [201] + [409] * 7
+    assert db.scalar(text("select count(*) from appointments")) == 1
 
 
 def test_reschedule_to_overlapping_or_taken_slot(client, two_tenants):

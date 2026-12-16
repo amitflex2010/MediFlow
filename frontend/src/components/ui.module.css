@@ -12,8 +12,9 @@
 .alert_info { color: var(--c-primary-dark); border-color: var(--c-primary); background: #eff8ff; }
 .table { width: 100%; border-collapse: collapse; background: var(--c-surface); }
 .table th, .table td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid var(--c-border); }
-.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; }
-.modal { max-height: 90vh; overflow: auto; background: var(--c-surface); padding: 1.5rem; border-radius: 8px; min-width: min(90vw, 28rem); }
+.modal { max-height: 90vh; max-width: 95vw; min-width: min(90vw, 28rem); overflow: auto; background: var(--c-surface); color: inherit; padding: 0; border: 0; border-radius: 8px; }
+.modal::backdrop { background: rgba(0,0,0,.45); }
+.modalBody { padding: 1.5rem; }
 .spinner { display: inline-block; width: 1.5rem; height: 1.5rem; border: 3px solid var(--c-border); border-top-color: var(--c-primary); border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .empty { text-align: center; padding: 2rem; color: var(--c-muted); }
@@ -23,5 +24,4 @@
   .table tr { border: 1px solid var(--c-border); border-radius: 6px; margin-bottom: .75rem; }
   .table td { overflow-wrap: anywhere; }
   .table td::before { content: attr(data-label); display: block; font-size: .8rem; color: var(--c-muted); }
-  .modal { max-width: 95vw; max-height: 90vh; overflow: auto; }
 }
