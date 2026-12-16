@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 
+from app import localtime
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.otp import get_sender
@@ -49,7 +50,7 @@ def _now() -> datetime:
 
 
 def age_on(dob: date, today: date | None = None) -> int:
-    t = today or date.today()
+    t = today or localtime.today()
     return t.year - dob.year - ((t.month, t.day) < (dob.month, dob.day))
 
 

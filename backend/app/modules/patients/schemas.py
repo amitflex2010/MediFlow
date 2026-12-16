@@ -5,6 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app import localtime
+
 Gender = Literal["female", "male", "other", "undisclosed"]
 Relationship = Literal["spouse", "child", "parent", "sibling", "other"]
 BLOOD_GROUPS = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}
@@ -68,7 +70,7 @@ class PatientFields(BaseModel):
     @field_validator("date_of_birth")
     @classmethod
     def _dob(cls, v: date) -> date:
-        if v > date.today() or v.year < 1900:
+        if v > localtime.today() or v.year < 1900:
             raise ValueError("date of birth is not valid")
         return v
 

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import localtime
 from app.api.deps import Principal
 from app.core.errors import AppError, forbidden, not_found
 from app.core.permissions import Perm, Role
@@ -427,7 +428,7 @@ def _run(c: Call, action: str, params: dict) -> dict:
         c.db.flush()
         return {"task_id": str(row.id)}
     visit, _ = _remindable(c, ReminderArgs.model_validate(params).appointment_id)
-    today = datetime.now(UTC).date()
+    today = localtime.today()
     notifications.emit_visit(c.db, "reminder", visit, key=f"agent:{visit.id}:{today}")
     return {"reminder": "queued", "note": "Nothing more is sent if one already went today"}
 

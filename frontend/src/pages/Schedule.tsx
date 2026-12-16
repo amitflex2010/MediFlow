@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Alert, Button, FormField, Loading, Table } from '../components/ui'
 import { del, patch, post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { localToday } from '../lib/dates'
 import { useLoad } from '../lib/useLoad'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -17,7 +18,7 @@ interface Doctor { id: string; full_name: string; clinics: { clinic_id: string; 
 interface Clinic { id: string; name: string }
 interface Slots { timezone: string; slots: { start_at: string; local_date: string; local_start: string }[] }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = localToday
 
 /** selfMode: the signed-in doctor's own schedule; otherwise /doctors/:id/schedule. */
 export function Schedule({ selfMode = false }: { selfMode?: boolean }) {

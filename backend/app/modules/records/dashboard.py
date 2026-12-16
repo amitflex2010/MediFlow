@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import localtime
 from app.modules.appointments.models import Appointment
 from app.modules.billing.models import Invoice
 from app.modules.billing.service import balance_of
@@ -79,7 +80,7 @@ def _actions(db: Session, patient: Patient, upcoming: list[DashboardAppointment]
 
 def _follow_ups(db: Session, patient: Patient) -> list[FollowUp]:
     """Follow-ups a prescription asked for that have not been booked since."""
-    today = datetime.now(UTC).date()
+    today = localtime.today()
     rows = db.execute(
         select(Prescription, Clinic.name, User.full_name)
         .join(Clinic, Clinic.id == Prescription.clinic_id)
