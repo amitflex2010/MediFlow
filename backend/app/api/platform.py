@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, require_perm
+from app.core import mail
 from app.core.config import get_settings
 from app.core.permissions import Perm
 from app.db.session import get_db
@@ -26,8 +27,14 @@ admin = Depends(require_perm(Perm.TENANT_MANAGE))
 
 
 @router.post("/tenants", response_model=TenantCreated, status_code=201)
-def create_tenant(data: TenantCreate, p: Principal = admin, db: Session = Depends(get_db)) -> TenantCreated:
+def create_tenant(
+    data: TenantCreate,
+    background: BackgroundTasks,
+    p: Principal = admin,
+    db: Session = Depends(get_db),
+) -> TenantCreated:
     tenant, owner, raw = service.create_tenant(db, data, p.user)
+    background.add_task(mail.invite, owner.email, raw)
     dev = get_settings().environment == "development"
     return TenantCreated(
         **TenantOut.model_validate(tenant).model_dump(),

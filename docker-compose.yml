@@ -24,6 +24,8 @@ services:
       APP_URL: http://localhost:${FRONTEND_PORT:-5173}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.2-sol}
+      # every browser request arrives from the frontend container here, so one address stands for everyone
+      RATE_LIMIT_FACTOR: ${RATE_LIMIT_FACTOR:-10}
     ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
     volumes: ["./backend:/app", "uploads:/data/uploads"]
     depends_on:

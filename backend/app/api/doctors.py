@@ -1,9 +1,10 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal, require_perm
+from app.core import mail
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden
 from app.core.permissions import Perm
@@ -22,6 +23,7 @@ from app.modules.doctors.schemas import (
     SpecializationLink,
     VerificationIn,
 )
+from app.modules.identity.models import User
 
 router = APIRouter(tags=["doctors"])
 SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
@@ -45,10 +47,14 @@ def _need_tenant(p: Principal) -> uuid.UUID:
 @router.post("/doctors", response_model=DoctorCreated, status_code=201)
 def create_doctor(
     data: DoctorCreate,
+    background: BackgroundTasks,
     p: Principal = Depends(_tenant_admin(Perm.DOCTOR_MANAGE)),
     db: Session = Depends(get_db),
 ):
     doctor, token = service.create_doctor(db, _need_tenant(p), data, p.user)
+    user = db.get(User, doctor.user_id)
+    assert user is not None
+    background.add_task(mail.invite, user.email, token)
     out = service.render(db, p, doctor)
     dev = get_settings().environment == "development"
     return DoctorCreated(**out.model_dump(), activation_token=token if dev else None)

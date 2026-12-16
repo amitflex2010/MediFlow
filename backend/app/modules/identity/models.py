@@ -67,3 +67,13 @@ class OneTimeToken(IdMixin, Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateHit(Base):
+    """How often one address did one thing in one time window."""
+
+    __tablename__ = "rate_hits"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # a hash: no addresses are kept
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)

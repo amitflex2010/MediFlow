@@ -17,7 +17,8 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
-      - run: mypy app
+      - run: mypy app mcp_server
+      - run: pip install pip-audit && pip-audit -r requirements.txt
       - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
         env:
           DATABASE_URL: postgresql+psycopg://mediflow:mediflow@localhost:5432/mediflow
@@ -32,6 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run build
       - run: npm test
