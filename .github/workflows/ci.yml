@@ -6,7 +6,8 @@ jobs:
     defaults: { run: { working-directory: backend } }
     services:
       postgres:
-        image: postgres:16-alpine
+        # Google's copy of the official image: GitHub's runners have had Docker Hub refuse their anonymous pulls
+        image: mirror.gcr.io/library/postgres:16-alpine
         env: { POSTGRES_USER: mediflow, POSTGRES_PASSWORD: mediflow, POSTGRES_DB: mediflow }
         ports: ["5432:5432"]
         options: >-
