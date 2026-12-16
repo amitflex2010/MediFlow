@@ -39,6 +39,7 @@ from app.modules.billing.schemas import (
 )
 from app.modules.doctors.models import DoctorClinic, DoctorProfile
 from app.modules.identity.models import User
+from app.modules.notifications import service as notify
 from app.modules.patients import service as patients
 from app.modules.patients.models import ClinicRegistration, Patient
 from app.modules.tenants.models import Clinic, Tenant
@@ -598,6 +599,15 @@ def pay(db: Session, p: Principal, invoice_id: uuid.UUID, data: PaymentIn) -> In
     db.flush()
     details = {"invoice": i.number, "amount": str(data.amount), "method": data.method}
     _log(db, p, "payment.record", payment, "payment", details)
+    notify.emit(
+        db,
+        "payment_receipt",
+        clinic_id=i.clinic_id,
+        patient_id=i.patient_id,
+        key=payment.id,
+        amount=pdf.money(payment.amount),
+        number=payment.number,
+    )
     db.commit()
     return _out(db, p, i)
 

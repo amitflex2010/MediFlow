@@ -31,6 +31,7 @@ from app.modules.audit import service as audit
 from app.modules.consultations.models import ClinicalItem, Consultation
 from app.modules.doctors.models import DoctorClinic, DoctorProfile
 from app.modules.identity.models import User
+from app.modules.notifications import service as notify
 from app.modules.patients import service as patients
 from app.modules.patients.models import ClinicRegistration, Patient
 from app.modules.prescriptions import pdf
@@ -737,6 +738,7 @@ def issue(db: Session, p: Principal, rx_id: uuid.UUID, data: IssueIn) -> Prescri
             "warnings_acknowledged": len(warnings),
         },
     )
+    notify.emit(db, "prescription_ready", clinic_id=rx.clinic_id, patient_id=rx.patient_id, key=rx.id)
     db.commit()
     return _render(db, rx)
 

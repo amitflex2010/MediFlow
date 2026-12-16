@@ -20,10 +20,29 @@ services:
       STORAGE_DIR: /data/uploads
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me}
       CORS_ORIGINS: '["http://localhost:5173"]'
+      SMTP_HOST: mailpit
+      APP_URL: http://localhost:${FRONTEND_PORT:-5173}
     ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
     volumes: ["./backend:/app", "uploads:/data/uploads"]
     depends_on:
       db: { condition: service_healthy }
+
+  # sends queued notifications; the backend applies the migrations it needs
+  worker:
+    build: ./backend
+    command: python -m app.worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://mediflow:${POSTGRES_PASSWORD:-mediflow}@db:5432/mediflow
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me}
+      SMTP_HOST: mailpit
+      APP_URL: http://localhost:${FRONTEND_PORT:-5173}
+    volumes: ["./backend:/app"]
+    depends_on: [backend, mailpit]
+
+  # development mail catcher: nothing leaves this machine; read it at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
 
   frontend:
     build: ./frontend

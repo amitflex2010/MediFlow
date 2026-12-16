@@ -15,6 +15,8 @@ import { Billing } from './pages/Billing'
 import { BillingSetup } from './pages/BillingSetup'
 import { InvoiceView } from './pages/InvoiceView'
 import { MyBills } from './pages/MyBills'
+import { Messages } from './pages/Messages'
+import { Notifications } from './pages/Notifications'
 import { NewInvoice } from './pages/NewInvoice'
 import { Medicines } from './pages/Medicines'
 import { MyPrescriptions } from './pages/MyPrescriptions'
@@ -83,6 +85,8 @@ export default function App() {
             <Route path="/billing/setup" element={<Guard roles={['clinic_admin']}><BillingSetup /></Guard>} />
             <Route path="/billing/invoices/:id" element={<Guard roles={['clinic_admin', 'receptionist']}><InvoiceView /></Guard>} />
             <Route path="/my/bills" element={<Guard roles={['patient']}><MyBills /></Guard>} />
+            <Route path="/messages" element={<Guard roles={['clinic_admin']}><Messages /></Guard>} />
+            <Route path="/my/notifications" element={<Guard roles={['patient']}><Notifications /></Guard>} />
             <Route path="/my/health" element={<Guard roles={['patient']}><HealthTrends /></Guard>} />
             <Route path="/medicines" element={<Guard roles={['clinic_admin', 'super_admin']}><Medicines /></Guard>} />
             <Route path="/my/prescriptions" element={<Guard roles={['patient']}><MyPrescriptions /></Guard>} />

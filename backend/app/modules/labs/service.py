@@ -57,6 +57,7 @@ from app.modules.labs.schemas import (
     TestOut,
     UploadAck,
 )
+from app.modules.notifications import service as notify
 from app.modules.patients import service as patients
 from app.modules.patients.models import ClinicRegistration, Patient
 from app.modules.records import service as records
@@ -489,6 +490,8 @@ def _store(
                 "sha256": digest[:16],
             },
         )
+        if source != "patient":
+            notify.emit(db, "report_ready", clinic_id=clinic_id, patient_id=patient_id, key=r.id)
         db.commit()
     except Exception:
         db.rollback()
