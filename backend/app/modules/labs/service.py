@@ -708,6 +708,12 @@ def _audit_report(db: Session, r: Report, user_id: uuid.UUID, action: str, detai
     )
 
 
+def readable_report(db: Session, p: Principal, report_id: uuid.UUID) -> tuple[Report, uuid.UUID]:
+    """The report if this doctor may see it, and the clinic they see it from."""
+    r, _, viewer, _ = _doctor_report(db, p, report_id)
+    return r, viewer
+
+
 def get_report(db: Session, p: Principal, report_id: uuid.UUID) -> ReportOut:
     r, _, viewer, consent = _doctor_report(db, p, report_id)
     _audit_report(db, r, p.user.id, "report.view", {"clinic_id": str(viewer), "consent_used": consent})

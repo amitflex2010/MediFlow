@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { api, download, fetchBlob, patch, post, upload } from '../lib/api'
+import { ReportExtraction } from './Ai'
 import { ReasonDialog } from './ReasonDialog'
 import { Alert, Button, FormField, Modal, Table } from './ui'
 
@@ -122,6 +123,7 @@ export function ReportCard({ report: r, doctor, followUp, onChange }: { report: 
       {doctor && r.reviews.map((v, i) => <p key={i}><strong>Review by {v.doctor_name}</strong> ({stamp(v.created_at)}{v.follow_up_consultation_id ? ', linked to a follow-up consultation' : ''}): {v.note}</p>)}
       {doctor && !r.entered_in_error && (
         <>
+          <ReportExtraction reportId={r.id} onRecorded={onChange} />
           <ResultEntry reportId={r.id} onSave={(results) => run(() => post(`/reports/${r.id}/results`, { results }))} />
           <ReviewForm reportId={r.id} followUp={followUp} onSave={(body) => run(() => post(`/reports/${r.id}/reviews`, body))} />
           {!r.via_consent && <p><Button variant="secondary" onClick={() => setMarking(true)}>Mark as entered in error</Button></p>}

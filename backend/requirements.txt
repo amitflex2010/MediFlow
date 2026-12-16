@@ -11,3 +11,4 @@ tzdata
 python-multipart>=0.0.12
 reportlab>=4.2
 uharfbuzz>=0.39
+openai>=3.70,<4

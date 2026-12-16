@@ -10,6 +10,7 @@ TEST_DB_URL = os.environ.get(
 # Must be set before the app (and its engine) is imported.
 os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ["ENVIRONMENT"] = "development"
+os.environ["OPENAI_API_KEY"] = ""  # tests never call a model, whatever .env says
 os.environ.setdefault("STORAGE_DIR", __import__("tempfile").mkdtemp(prefix="mediflow-test-"))
 
 import email_validator  # noqa: E402

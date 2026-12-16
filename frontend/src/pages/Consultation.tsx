@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { HistorySummary, NoteDraft } from '../components/Ai'
 import { Alert, Button, FormField, Loading } from '../components/ui'
 import { ReasonDialog } from '../components/ReasonDialog'
 import { ApiError, api, post, put } from '../lib/api'
@@ -81,6 +82,9 @@ export function Consultation() {
       {err && <Alert kind="error">{err}</Alert>}
       {c.status === 'finalized' && <Alert kind="info">This record is finalized and cannot be edited. Corrections are added as addenda below; the original stays unchanged.</Alert>}
       <VitalsPanel id={id!} canRecord={['checked_in', 'waiting', 'in_consultation'].includes(c.appointment_status)} />
+      <HistorySummary appointmentId={id!} />
+      {!ro && <NoteDraft appointmentId={id!} version={c.version} dirty={dirty} labels={FIELDS.map(([k, label]) => [k, label])}
+        onAdded={() => { api<Consult>(`/appointments/${id}/consultation`).then((x) => { adopt(x); setMsg('Draft added to the form.') }).catch(fail) }} />}
       <form onSubmit={(e) => e.preventDefault()} aria-label="Consultation notes">
         <h2>Consultation notes</h2>
         {FIELDS.map(([k, label, long]) => long

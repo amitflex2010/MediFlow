@@ -1,0 +1,124 @@
+"""Shapes the model must answer in, and the API's own.
+
+The model-facing classes have no defaults on purpose: structured output needs every field required.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from app.modules.labs.schemas import ResultIn
+
+Kind = Literal["summary", "note_draft", "lab_extraction"]
+
+Heading = Literal["Consultations", "Medicines", "Allergies", "Conditions", "Test results", "Other"]
+
+
+# ---------------- what the model returns ----------------
+
+
+class SummaryPoint(BaseModel):
+    heading: Heading
+    text: str
+    sources: list[str]  # record references such as "R3"
+
+
+class SummaryAnswer(BaseModel):
+    points: list[SummaryPoint]
+    missing_or_conflicting: list[str]
+
+
+class NoteAnswer(BaseModel):
+    chief_complaint: str | None
+    symptoms: str | None
+    symptom_duration: str | None
+    history: str | None
+    examination: str | None
+    assessment: str | None
+    plan: str | None
+    notes: str | None
+
+
+class ExtractedValue(BaseModel):
+    name: str
+    value: str
+    unit: str | None
+    ref_low: float | None
+    ref_high: float | None
+    ref_text: str | None
+    uncertain: bool
+    why_uncertain: str | None
+
+
+class ExtractionAnswer(BaseModel):
+    report_date: str | None
+    values: list[ExtractedValue]
+    unreadable: list[str]
+
+
+# ---------------- API ----------------
+
+
+class Status(BaseModel):
+    available: bool  # an AI service is configured
+    clinic_enabled: bool
+    patient_consented: bool
+
+
+class ClinicSettingIn(BaseModel):
+    clinic_id: uuid.UUID
+    enabled: bool
+
+
+class ClinicSettingOut(BaseModel):
+    clinic_id: uuid.UUID
+    enabled: bool
+    available: bool
+
+
+class ConsentChoice(BaseModel):
+    clinic_id: uuid.UUID
+    clinic_name: str
+    granted: bool
+
+
+class ConsentIn(BaseModel):
+    granted: bool
+
+
+class NoteIn(BaseModel):
+    notes: str = Field(min_length=10, max_length=5000)
+
+
+class OutputOut(BaseModel):
+    id: uuid.UUID
+    kind: Kind
+    status: str
+    model: str
+    created_at: datetime
+    content: dict[str, Any] | None
+    input_note: str | None
+
+
+class ChosenLine(ResultIn):
+    index: int = Field(ge=0)  # which extracted line this is
+    verified: bool = False  # the doctor compared it with the report
+
+
+class NoteFields(BaseModel):
+    chief_complaint: str | None = Field(default=None, max_length=2000)
+    symptoms: str | None = Field(default=None, max_length=5000)
+    symptom_duration: str | None = Field(default=None, max_length=100)
+    history: str | None = Field(default=None, max_length=5000)
+    examination: str | None = Field(default=None, max_length=5000)
+    assessment: str | None = Field(default=None, max_length=5000)
+    plan: str | None = Field(default=None, max_length=5000)
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class AcceptIn(BaseModel):
+    version: int | None = Field(default=None, ge=1)  # note drafts: the consultation version being edited
+    fields: NoteFields | None = None
+    results: list[ChosenLine] | None = Field(default=None, max_length=80)

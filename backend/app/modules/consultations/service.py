@@ -332,6 +332,14 @@ def _set_diagnoses(db: Session, c: Consultation, lines: list[DiagnosisIn]) -> No
     db.flush()
 
 
+def editable_text(
+    db: Session, p: Principal, appointment_id: uuid.UUID, version: int
+) -> dict[str, str | None]:
+    """What the form holds now, locked until the caller saves. Refuses what `save` would refuse."""
+    c, _ = _lock_editable(db, p, appointment_id, version)
+    return {k: getattr(c, k) for k in TEXT_FIELDS}
+
+
 def save(db: Session, p: Principal, appointment_id: uuid.UUID, data: ConsultationSave) -> ConsultationOut:
     c, a = _lock_editable(db, p, appointment_id, data.version)
     changes = data.model_dump(exclude_unset=True, include=set(TEXT_FIELDS))

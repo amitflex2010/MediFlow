@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AiConsents } from '../components/Ai'
 import { Alert, Button, Loading, Table } from '../components/ui'
 import { del, post } from '../lib/api'
 import { RECORD_TYPES, typeLabel } from '../lib/recordTypes'
@@ -27,6 +28,7 @@ export function RecordSharing() {
           <label htmlFor="rs-profile"><strong>Profile</strong></label><br />
           <select id="rs-profile" value={pid} onChange={(e) => setPick(e.target.value)}>{profiles.data?.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select>
           {pid && <Consents key={pid} pid={pid} closed={profiles.data?.find((p) => p.id === pid)?.records_open === false} />}
+          {pid && !(profiles.data?.find((p) => p.id === pid)?.records_open === false) && <AiConsents key={`ai-${pid}`} patientId={pid} />}
           {pid && !(profiles.data?.find((p) => p.id === pid)?.records_open === false) && <AccessHistory key={`a-${pid}`} pid={pid} />}
         </>
       )}
