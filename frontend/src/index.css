@@ -15,6 +15,9 @@ input, select, textarea { max-width: 100%; }
 .card ul { padding-left: 1.1rem; }
 .card li { margin-bottom: .5rem; }
 .menu-toggle { display: none; }
+/* first stop for the keyboard: jumps past the menu */
+.skip-link { position: absolute; left: -999px; background: var(--c-surface); color: var(--c-primary); padding: .5rem 1rem; z-index: 10; }
+.skip-link:focus { left: .5rem; top: .5rem; }
 @media (max-width: 720px) {
   .menu-toggle { display: inline-block; background: none; border: 1px solid #fff; color: #fff; border-radius: 6px; padding: .4rem .8rem; font: inherit; }
   .main-nav { display: none !important; flex-basis: 100%; flex-direction: column; order: 3; }

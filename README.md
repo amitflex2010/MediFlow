@@ -53,3 +53,5 @@ See `docs/sprint-2-access-model.md` for roles, tokens and tenant isolation, `doc
 ## Production
 
 One server with Docker Compose: see `docs/deployment.md`.
+
+Runbooks, user guides, known issues, release notes and sign-off: `docs/release/`.

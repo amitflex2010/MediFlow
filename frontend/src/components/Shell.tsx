@@ -18,6 +18,7 @@ export function Shell() {
   }, [pathname, reload])
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <a href="#content" className="skip-link">Skip to content</a>
       <header style={{ background: 'var(--c-primary)', color: '#fff', padding: '.75rem 1rem', display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <strong>MediFlow</strong>
         {me && <button className="menu-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>Menu</button>}
@@ -30,7 +31,7 @@ export function Shell() {
           <NavLink to="/login" style={link}>Sign in</NavLink>
         )}
       </header>
-      <main style={{ padding: 'clamp(.75rem, 3vw, 1.5rem)', maxWidth: 1000, width: '100%', margin: '0 auto' }}><Outlet /></main>
+      <main id="content" tabIndex={-1} style={{ padding: 'clamp(.75rem, 3vw, 1.5rem)', maxWidth: 1000, width: '100%', margin: '0 auto' }}><Outlet /></main>
     </div>
   )
 }
