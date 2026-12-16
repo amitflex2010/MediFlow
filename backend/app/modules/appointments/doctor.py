@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import localtime
 from app.api.deps import Principal
 from app.core.errors import forbidden
 from app.core.permissions import Perm
@@ -85,7 +86,7 @@ def dashboard(
     if clinic_id:
         day_q = day_q.where(Clinic.id == clinic_id)
     shown_day = day or db.scalar(day_q)
-    shown_day = shown_day or now.date()
+    shown_day = shown_day or localtime.today()
     return DoctorDashboard(
         day=shown_day,
         totals=totals,

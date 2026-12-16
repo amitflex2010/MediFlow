@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Alert, Button, FormField } from '../components/ui'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { localToday } from '../lib/dates'
 
 export function Register() {
   const { me, role, adoptToken } = useAuth()
@@ -28,7 +29,7 @@ export function Register() {
       {error && <Alert kind="error">{error}</Alert>}
       <FormField id="first" label="First name" required value={f.first_name} onChange={set('first_name')} />
       <FormField id="last" label="Last name" value={f.last_name} onChange={set('last_name')} />
-      <FormField id="dob" label="Date of birth" type="date" required max={new Date().toISOString().slice(0, 10)} value={f.date_of_birth} onChange={set('date_of_birth')} />
+      <FormField id="dob" label="Date of birth" type="date" required max={localToday()} value={f.date_of_birth} onChange={set('date_of_birth')} />
       <div style={{ marginBottom: '1rem' }}>
         <label htmlFor="gender"><strong>Gender</strong></label><br />
         <select id="gender" value={f.gender} onChange={set('gender')}>

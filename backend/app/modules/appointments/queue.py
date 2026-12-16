@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import Date, and_, cast, func, select, text
 from sqlalchemy.orm import Session
 
+from app import localtime
 from app.api.deps import Principal
 from app.core.errors import AppError, forbidden, not_found
 from app.core.permissions import Perm
@@ -74,7 +75,7 @@ def queue_view(
         base = base.where(Appointment.doctor_id == doctor_id)
     groups: dict[tuple[uuid.UUID, uuid.UUID], DoctorQueue] = {}
     rows = db.execute(base.order_by(Appointment.priority.desc(), Appointment.queue_number)).all()
-    day = db.scalar(select(_today_in_clinic()).limit(1)) or datetime.now(UTC).date()
+    day = db.scalar(select(_today_in_clinic()).limit(1)) or localtime.today()
     for a, clinic_name, _tz, doctor_name, first, last, _attn in rows:
         key = (a.clinic_id, a.doctor_id)
         g = groups.setdefault(
@@ -245,7 +246,7 @@ def dashboard(db: Session, p: Principal, clinic_id: uuid.UUID | None) -> FrontDe
         g.counts[a.status] = g.counts.get(a.status, 0) + 1
         g.queue_length += 1 if a.status in QUEUED else 0
         g.appointments.append(out)
-    day = db.scalar(select(_today_in_clinic()).limit(1)) or now.date()
+    day = db.scalar(select(_today_in_clinic()).limit(1)) or localtime.today()
     return FrontDeskOut(
         day=day,
         totals=totals,
