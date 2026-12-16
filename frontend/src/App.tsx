@@ -26,7 +26,9 @@ import { MyPrescriptions } from './pages/MyPrescriptions'
 import { Prescription } from './pages/Prescription'
 import { Consultation } from './pages/Consultation'
 import { Chart } from './pages/Chart'
+import { AgentKeys } from './pages/AgentKeys'
 import { Assistant } from './pages/Assistant'
+import { FollowUpTasks } from './pages/FollowUpTasks'
 import { RecordSharing } from './pages/RecordSharing'
 import { Workspace } from './pages/Workspace'
 import { FrontDesk } from './pages/FrontDesk'
@@ -101,6 +103,8 @@ export default function App() {
             <Route path="/workspace/:id" element={<Guard roles={['doctor']}><Chart /></Guard>} />
             <Route path="/my/sharing" element={<Guard roles={['patient']}><RecordSharing /></Guard>} />
             <Route path="/my/assistant" element={<Guard roles={['patient']}><Assistant /></Guard>} />
+            <Route path="/agents" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist', 'patient']}><AgentKeys /></Guard>} />
+            <Route path="/tasks" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><FollowUpTasks /></Guard>} />
             <Route path="/front-desk" element={<Guard roles={['clinic_admin', 'receptionist']}><FrontDesk /></Guard>} />
             <Route path="/queue" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><QueuePage /></Guard>} />
             <Route path="/appointments" element={<Guard roles={['clinic_admin', 'doctor', 'receptionist']}><Appointments /></Guard>} />

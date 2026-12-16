@@ -52,7 +52,7 @@ def set_consent(
     p: Principal = me,
     db: Session = Depends(get_db),
 ):
-    return service.set_consent(db, p.user, patient_id, clinic_id, data.granted)
+    return service.set_consent(db, p.user, patient_id, clinic_id, data)
 
 
 @router.get("/appointments/{appointment_id}/ai/status", response_model=Status)

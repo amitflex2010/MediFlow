@@ -26,6 +26,7 @@ class AiClinicSetting(IdMixin, Base):
     tenant_id: Mapped[uuid.UUID] = _fk("tenants", index=True)
     clinic_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("clinics.id"), unique=True)
     enabled: Mapped[bool] = mapped_column(Boolean)
+    agents_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")  # staff's own AI agents
     updated_by: Mapped[uuid.UUID] = _fk("users")
     updated_at: Mapped[datetime] = _now_default()
 
@@ -38,7 +39,8 @@ class AiConsent(IdMixin, Base):
 
     patient_id: Mapped[uuid.UUID] = _fk("patients", index=True)
     clinic_id: Mapped[uuid.UUID] = _fk("clinics")
-    granted: Mapped[bool] = mapped_column(Boolean)
+    granted: Mapped[bool] = mapped_column(Boolean)  # the built-in AI assistance
+    agents_granted: Mapped[bool] = mapped_column(Boolean, server_default="false")  # outside AI agents
     updated_by: Mapped[uuid.UUID] = _fk("users")
     updated_at: Mapped[datetime] = _now_default()
 

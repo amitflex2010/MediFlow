@@ -39,7 +39,7 @@ describe('role-aware navigation', () => {
     expect(navFor('receptionist').map((n) => n.label)).not.toContain('My day')
     expect(navFor('doctor').map((n) => n.label)).not.toContain('Front desk')
     expect(navFor('patient').map((n) => n.label)).not.toContain('Appointments')
-    expect(navFor('patient').map((n) => n.label)).toEqual(['Home', 'Health trends', 'My timeline', 'Book appointment', 'My appointments', 'My profiles', 'My prescriptions', 'My reports', 'Record sharing', 'My bills', 'Assistant', 'Notifications'])
+    expect(navFor('patient').map((n) => n.label)).toEqual(['Home', 'Health trends', 'My timeline', 'Book appointment', 'My appointments', 'My profiles', 'My prescriptions', 'My reports', 'Record sharing', 'My bills', 'Assistant', 'Notifications', 'AI agents'])
     expect(navFor('doctor').map((n) => n.label)).toContain('Reports to review')
     expect(navFor('receptionist').map((n) => n.label)).not.toContain('Lab tests')
     expect(navFor(null)).toEqual([])
