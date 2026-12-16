@@ -34,9 +34,15 @@ using real patient data.**
 Discarding, or withdrawing consent, clears the draft text. Accepted drafts stay with the record. There is no
 automatic expiry yet.
 
+## Patient assistant
+Patient → **Assistant**. Topic buttons (appointments, prescriptions, reports, bills) need no AI. A typed question
+is sent, with e-mail addresses, long numbers and family names replaced, only to pick a topic; the model never
+writes the answer. It needs the patient's consent at a clinic with AI on, is limited to 20 an hour, and the
+question is not stored. `python -m evals.ai_eval --yes --assistant` checks the sorting with six paid calls.
+
 ## Evaluation
 `backend/tests/test_ai.py` checks the guardrails with a stand-in model. `python -m evals.ai_eval --yes` (from
 `backend/`, with a key) makes three paid calls on synthetic data; run it after changing a prompt or model.
 
 ## Not included
-The patient-facing assistant, any automatic AI task, and usage limits per clinic or per user.
+Medical answers or conversation in the patient assistant, any automatic AI task, and usage limits per clinic or per user.
