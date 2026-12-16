@@ -6,19 +6,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import Principal, require_perm
+from app.api.deps import Principal, get_principal, require_perm
 from app.core.errors import AppError, not_found
 from app.core.permissions import Perm
 from app.db.session import get_db
 from app.modules.audit import service as audit
-from app.modules.notifications import service
+from app.modules.notifications import service, staff
 from app.modules.notifications.models import Notification, NotificationPreference, NotificationTemplate
 from app.modules.notifications.templates import EVENTS, unknown_fields
 from app.modules.patients.models import ClinicRegistration, Patient
 from app.modules.tenants.models import Clinic
 
 router = APIRouter(tags=["notifications"])
-me = Depends(require_perm(Perm.PATIENT_SELF))
+me = Depends(get_principal)  # everyone has an inbox; every query is limited to their own rows
 admin = Depends(require_perm(Perm.NOTIFY_MANAGE))
 
 
@@ -64,10 +64,19 @@ class TemplateIn(BaseModel):
 
 class SettingsOut(BaseModel):
     no_show_followup: bool
+    new_registrations: bool
+    daily_summary: bool
+    failed_alert: bool
 
 
-class SettingsIn(SettingsOut):
+class SettingsIn(BaseModel):
+    """Only what is given changes."""
+
     clinic_id: uuid.UUID
+    no_show_followup: bool | None = None
+    new_registrations: bool | None = None
+    daily_summary: bool | None = None
+    failed_alert: bool | None = None
 
 
 class AnnouncementIn(BaseModel):
@@ -181,7 +190,7 @@ def delivery_log(
     _clinic(db, p, clinic_id)
     stmt = (
         select(Notification, Patient)
-        .join(Patient, Patient.id == Notification.patient_id)
+        .outerjoin(Patient, Patient.id == Notification.patient_id)
         .where(Notification.clinic_id == clinic_id, Notification.channel == "email")
     )
     if status:
@@ -191,7 +200,9 @@ def delivery_log(
         LogRow(
             id=n.id,
             event=n.event,
-            patient_name=" ".join(x for x in (patient.first_name, patient.last_name) if x),
+            patient_name=" ".join(x for x in (patient.first_name, patient.last_name) if x)
+            if patient
+            else "Staff",
             destination=n.destination or "",
             status=n.status,
             attempts=n.attempts,
@@ -274,19 +285,27 @@ def reset_template(
 
 @router.get("/notification-settings", response_model=SettingsOut)
 def get_settings(clinic_id: uuid.UUID, p: Principal = admin, db: Session = Depends(get_db)):
-    return SettingsOut(no_show_followup=service.no_show_enabled(_clinic(db, p, clinic_id)))
+    return _settings(db, _clinic(db, p, clinic_id))
 
 
 @router.put("/notification-settings", response_model=SettingsOut)
 def save_settings(data: SettingsIn, p: Principal = admin, db: Session = Depends(get_db)):
     clinic = _clinic(db, p, data.clinic_id)
-    clinic.settings = {
-        **(clinic.settings or {}),
-        "notifications": {"no_show_followup": data.no_show_followup},
-    }
-    _log(db, p, "notification.settings", clinic, {"no_show_followup": data.no_show_followup})
+    changes = data.model_dump(exclude={"clinic_id"}, exclude_none=True)
+    if "no_show_followup" in changes:
+        old = (clinic.settings or {}).get("notifications", {})
+        notifications = {**old, "no_show_followup": changes["no_show_followup"]}
+        clinic.settings = {**(clinic.settings or {}), "notifications": notifications}
+    for kind in staff.KINDS:
+        if kind in changes:
+            staff.set_enabled(db, clinic.id, kind, changes[kind], datetime.now(UTC))
+    _log(db, p, "notification.settings", clinic, changes)
     db.commit()
-    return data
+    return _settings(db, clinic)
+
+
+def _settings(db: Session, clinic: Clinic) -> SettingsOut:
+    return SettingsOut(no_show_followup=service.no_show_enabled(clinic), **staff.enabled(db, clinic.id))
 
 
 @router.post("/announcements", response_model=AnnouncementOut, status_code=201)

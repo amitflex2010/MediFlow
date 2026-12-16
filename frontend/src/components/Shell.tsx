@@ -10,7 +10,7 @@ export function Shell() {
   const link = { color: '#fff' }
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const { data: unread, reload } = useLoad<{ count: number }>('/me/notifications/unread', role === 'patient')
+  const { data: unread, reload } = useLoad<{ count: number }>('/me/notifications/unread', role === 'patient' || role === 'clinic_admin' || role === 'receptionist')
   useEffect(() => {
     reload() // on every page change, and when the notifications page marks something read
     window.addEventListener('notifications-changed', reload)
