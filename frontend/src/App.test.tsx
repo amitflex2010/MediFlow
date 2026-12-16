@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { Guard } from './App'
+import { AnalyticsReport } from './components/AnalyticsReport'
 import { DateInput } from './components/DateInput'
 import { Alert, Table } from './components/ui'
 import * as auth from './lib/auth'
@@ -94,6 +95,25 @@ describe('analytics charts', () => {
     expect(parts.map((s) => [s.name, s.values])).toEqual([['Completed', [2, 0]], ['Open', [1, 0]], ['Cancelled', [1, 0]], ['No-show', [1, 0]]])
     // a money table has no statuses: one series, negatives kept
     expect(seriesFrom(['Day', 'Net ₹', 'Received ₹'], [['2027-01-01', -50, 0]], 1).map((s) => [s.name, s.values])).toEqual([['Net ₹', [-50]]])
+  })
+})
+
+describe('printing a report', () => {
+  it('includes the folded tables, then folds them again', async () => {
+    const data = { date_from: '2026-12-01', date_to: '2026-12-17', stats: [], tables: [
+      { title: 'By doctor', columns: ['Doctor', 'Appointments'], rows: [['Demo Doctor', 6]], chart: null },
+      { title: 'By service', columns: ['Service', 'Billed ₹'], rows: [['ECG', 420]], chart: null },
+    ] }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })))
+    render(<AnalyticsReport path="/analytics/appointments" params={{}} csvName="appointments" />)
+    const [first, second] = (await screen.findAllByText('Table')).map((s) => s.closest('details')!)
+    second.open = true // the reader had this one open already
+    fireEvent(window, new Event('beforeprint'))
+    fireEvent(window, new Event('beforeprint'))
+    expect([first.open, second.open]).toEqual([true, true])
+    fireEvent(window, new Event('afterprint'))
+    expect([first.open, second.open]).toEqual([false, true])
+    vi.unstubAllGlobals()
   })
 })
 
