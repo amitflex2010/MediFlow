@@ -47,7 +47,7 @@ from app.modules.labs.models import (  # noqa: F401,E402
     ReportResult,
     ReportReview,
 )
-from app.modules.notifications.models import Notification  # noqa: F401,E402
+from app.modules.notifications.models import Notification, StaffNoticeSetting  # noqa: F401,E402
 from app.modules.patients.models import (  # noqa: F401,E402
     ClinicPatientCounter,
     ClinicRegistration,

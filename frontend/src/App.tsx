@@ -92,7 +92,7 @@ export default function App() {
             <Route path="/billing/invoices/:id" element={<Guard roles={['clinic_admin', 'receptionist']}><InvoiceView /></Guard>} />
             <Route path="/my/bills" element={<Guard roles={['patient']}><MyBills /></Guard>} />
             <Route path="/messages" element={<Guard roles={['clinic_admin']}><Messages /></Guard>} />
-            <Route path="/my/notifications" element={<Guard roles={['patient']}><Notifications /></Guard>} />
+            <Route path="/my/notifications" element={<Guard roles={['patient', 'clinic_admin', 'receptionist']}><Notifications /></Guard>} />
             <Route path="/analytics" element={<Guard roles={['clinic_admin']}><Analytics /></Guard>} />
             <Route path="/workload" element={<Guard roles={['doctor']}><Workload /></Guard>} />
             <Route path="/workspace/:id/trends" element={<Guard roles={['doctor']}><VisitTrends /></Guard>} />

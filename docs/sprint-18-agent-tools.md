@@ -1,6 +1,6 @@
 # Sprint 18 (part 1) — MCP tools for AI agents
 
-Design: `docs/superpowers/specs/2026-12-16-agent-tools-design.md`. n8n workflows are part 2.
+Design: `docs/superpowers/specs/2026-12-16-agent-tools-design.md`. Part 2 (staff notices, without n8n) is at the end.
 
 ## Connecting an agent
 1. In MediFlow open **AI agents** and create a key (read-only unless you let it prepare actions). It is shown once.
@@ -37,4 +37,10 @@ a person said yes**. The audit log records `prompt` or `chat`; a `prompt` entry 
 A crash in the middle of an action leaves it unrepeatable: check the result before proposing again.
 
 ## Not included
-A remote (HTTP/OAuth) MCP server, payments, free-text messages, n8n.
+A remote (HTTP/OAuth) MCP server, payments, free-text messages.
+
+## Staff notices (part 2)
+A clinic admin switches them on under **Messages → Settings**: new registrations (at most hourly), a daily
+summary at 20:00 clinic time, and an alert when patient emails fail. They go to clinic admins and
+receptionists, in the app and by email, with counts only. The background worker sends them; n8n is not used.
+Design: `docs/superpowers/specs/2026-12-16-staff-notices-design.md`.

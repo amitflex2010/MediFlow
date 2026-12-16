@@ -6,7 +6,7 @@ import { useLoad } from '../lib/useLoad'
 
 interface Item { id: string; subject: string; body: string; link: string | null; created_at: string; read: boolean }
 
-/** The patient's in-app messages and their email choice. */
+/** The signed-in person's in-app messages and their email choice. */
 export function Notifications() {
   const list = useLoad<Item[]>('/me/notifications')
   const prefs = useLoad<{ email_enabled: boolean }>('/me/notification-preferences')

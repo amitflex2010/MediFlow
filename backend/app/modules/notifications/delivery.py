@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.modules.appointments.models import Appointment
-from app.modules.notifications import service
+from app.modules.notifications import service, staff
 from app.modules.notifications.models import Notification
 from app.modules.prescriptions.models import Prescription
 from app.modules.tenants.models import Clinic
@@ -136,7 +136,7 @@ def send_due(db: Session, transport: Transport, now: datetime, limit: int = 50) 
             log.warning("notification %s attempt %d failed: %s", m.id, m.attempts, type(e).__name__)
             m.last_error = f"{type(e).__name__}: {e}"[:300]
             if m.attempts > len(RETRY_MINUTES):
-                m.status = "failed"
+                m.status, m.failed_at = "failed", now
             else:
                 m.next_attempt_at = now + timedelta(minutes=RETRY_MINUTES[m.attempts - 1])
         else:
@@ -151,4 +151,5 @@ def tick(db: Session, transport: Transport, now: datetime | None = None) -> int:
     at = now or datetime.now(UTC)
     schedule_reminders(db, at)
     schedule_follow_ups(db, at)
+    staff.schedule(db, at)
     return send_due(db, transport, now or datetime.now(UTC))  # includes what was just scheduled

@@ -7,11 +7,18 @@ import { useLoad } from '../lib/useLoad'
 
 interface Row { id: string; event: string; patient_name: string; destination: string; status: string; attempts: number; last_error: string | null; created_at: string }
 interface Template { event: string; label: string; subject: string; body: string; fields: string[]; custom: boolean }
+type Settings = Record<'no_show_followup' | 'new_registrations' | 'daily_summary' | 'failed_alert', boolean>
+const SWITCHES: [keyof Settings, string][] = [
+  ['no_show_followup', 'Message patients who miss an appointment'],
+  ['new_registrations', 'Tell admins and reception about new patient registrations (at most hourly)'],
+  ['daily_summary', 'Send admins and reception a summary of the day at 8 pm'],
+  ['failed_alert', 'Alert admins and reception when emails to patients fail'],
+]
 type Run = (fn: () => Promise<unknown>, ok: string) => Promise<boolean>
 
 const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
-/** A clinic admin's view of patient messages: delivery, announcements and wording. */
+/** A clinic admin's view of messages: delivery, announcements and wording. */
 export function Messages() {
   const { clinicId, select, error } = useClinic()
   return (
@@ -28,7 +35,7 @@ function ForClinic({ clinicId }: { clinicId: string }) {
   const [status, setStatus] = useState('failed')
   const log = useLoad<Row[]>(`/notifications?clinic_id=${clinicId}${status && `&status=${status}`}`)
   const templates = useLoad<Template[]>(`/notification-templates?clinic_id=${clinicId}`)
-  const settings = useLoad<{ no_show_followup: boolean }>(`/notification-settings?clinic_id=${clinicId}`)
+  const settings = useLoad<Settings>(`/notification-settings?clinic_id=${clinicId}`)
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
   const run: Run = async (fn, ok) => {
@@ -54,7 +61,7 @@ function ForClinic({ clinicId }: { clinicId: string }) {
       {log.loading && !log.data ? <Loading /> : (
         <Table rows={log.data ?? []} rowKey={(r) => r.id} empty="Nothing here" columns={[
           { header: 'When', cell: (r) => when(r.created_at) },
-          { header: 'Patient', cell: (r) => <>{r.patient_name}<br /><small>{r.destination}</small></> },
+          { header: 'To', cell: (r) => <>{r.patient_name}<br /><small>{r.destination}</small></> },
           { header: 'About', cell: (r) => r.event.replaceAll('_', ' ') },
           { header: 'Status', cell: (r) => <>{r.status}{r.last_error && <><br /><small>{r.last_error} (tried {r.attempts}×)</small></>}</> },
           { header: 'Action', cell: (r) => (r.status === 'failed' ? <Button variant="secondary" onClick={() => run(() => post(`/notifications/${r.id}/retry`, {}), 'Queued again.')}>Send again</Button> : '—') },
@@ -64,9 +71,9 @@ function ForClinic({ clinicId }: { clinicId: string }) {
       <Announcement clinicId={clinicId} run={run} />
 
       <h2>Settings</h2>
-      {settings.data && (
-        <p><label><input type="checkbox" checked={settings.data.no_show_followup} onChange={(e) => run(() => put('/notification-settings', { clinic_id: clinicId, no_show_followup: e.target.checked }), 'Settings saved.')} /> Message patients who miss an appointment</label></p>
-      )}
+      {settings.data && SWITCHES.map(([key, label]) => (
+        <p key={key}><label><input type="checkbox" checked={settings.data![key]} onChange={(e) => run(() => put('/notification-settings', { clinic_id: clinicId, [key]: e.target.checked }), 'Settings saved.')} /> {label}</label></p>
+      ))}
 
       <h2>Wording</h2>
       <p>Words in braces are filled in when the message is sent.</p>
